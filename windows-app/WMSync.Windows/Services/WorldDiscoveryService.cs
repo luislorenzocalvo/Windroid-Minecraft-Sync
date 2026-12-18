@@ -1,0 +1,73 @@
+using System.IO;
+
+namespace WMSync.Windows.Services;
+
+public sealed record DiscoveredWorld(string DisplayName, string FolderName, string FolderPath);
+
+/// <summary>
+/// Discovers Minecraft Bedrock worlds from standard Windows GDK and UWP locations.
+/// </summary>
+public sealed class WorldDiscoveryService
+{
+    public IReadOnlyList<DiscoveredWorld> DiscoverWorlds()
+    {
+        var results = new List<DiscoveredWorld>();
+
+        // 1. Standard GDK / newer Bedrock Launcher location (%APPDATA%\Minecraft Bedrock\Users\<xuid>\games\com.mojang\minecraftWorlds)
+        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        var gdkUsersDir = Path.Combine(appData, "Minecraft Bedrock", "Users");
+        if (Directory.Exists(gdkUsersDir))
+        {
+            foreach (var userDir in Directory.GetDirectories(gdkUsersDir))
+            {
+                var worldsDir = Path.Combine(userDir, "games", "com.mojang", "minecraftWorlds");
+                ScanWorldsDirectory(worldsDir, results);
+            }
+        }
+
+        // 2. Legacy UWP location (%LOCALAPPDATA%\Packages\Microsoft.MinecraftUWP_8wekyb3d8bbwe\LocalState\games\com.mojang\minecraftWorlds)
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var uwpWorldsDir = Path.Combine(
+            localAppData,
+            "Packages",
+            "Microsoft.MinecraftUWP_8wekyb3d8bbwe",
+            "LocalState",
+            "games",
+            "com.mojang",
+            "minecraftWorlds");
+        ScanWorldsDirectory(uwpWorldsDir, results);
+
+        return results;
+    }
+
+    private static void ScanWorldsDirectory(string worldsDir, ICollection<DiscoveredWorld> results)
+    {
+        if (!Directory.Exists(worldsDir))
+        {
+            return;
+        }
+
+        foreach (var dir in Directory.GetDirectories(worldsDir))
+        {
+            var levelDat = Path.Combine(dir, "level.dat");
+            var dbDir = Path.Combine(dir, "db");
+            if (!File.Exists(levelDat) || !Directory.Exists(dbDir))
+            {
+                continue;
+            }
+
+            var folderName = Path.GetFileName(dir);
+            var levelNameFile = Path.Combine(dir, "levelname.txt");
+            var displayName = File.Exists(levelNameFile)
+                ? File.ReadAllText(levelNameFile).Trim()
+                : folderName;
+
+            if (string.IsNullOrWhiteSpace(displayName))
+            {
+                displayName = folderName;
+            }
+
+            results.Add(new DiscoveredWorld(displayName, folderName, dir));
+        }
+    }
+}

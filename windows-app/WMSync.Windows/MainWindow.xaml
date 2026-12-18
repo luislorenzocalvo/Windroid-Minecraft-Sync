@@ -1,0 +1,137 @@
+<Window x:Class="WMSync.Windows.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Windroid Minecraft Sync — Windows"
+        Width="760"
+        Height="640"
+        MinWidth="640"
+        MinHeight="540"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource BgDarkBrush}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="20">
+            <!-- Header -->
+            <DockPanel Margin="0,0,0,16">
+                <Border DockPanel.Dock="Right"
+                        Background="#1E293B"
+                        BorderBrush="{StaticResource BorderDarkBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="10,4"
+                        VerticalAlignment="Center">
+                    <TextBlock Text="v1.0.0-alpha" Foreground="{StaticResource AccentBlueBrush}" FontSize="12" FontWeight="SemiBold" />
+                </Border>
+                <StackPanel>
+                    <TextBlock Text="Windroid Minecraft Sync"
+                               Foreground="{StaticResource TextPrimaryBrush}"
+                               FontSize="22"
+                               FontWeight="Bold" />
+                    <TextBlock Text="Windows Client (.NET 8 WPF)"
+                               Foreground="{StaticResource TextMutedBrush}"
+                               FontSize="13"
+                               Margin="0,2,0,0" />
+                </StackPanel>
+            </DockPanel>
+
+            <!-- 1. Cloud Provider Card -->
+            <Border Style="{StaticResource CardBorderStyle}">
+                <StackPanel>
+                    <TextBlock Text="1. Cloud Provider"
+                               Foreground="{StaticResource TextPrimaryBrush}"
+                               FontSize="15"
+                               FontWeight="SemiBold" />
+                    <TextBlock x:Name="CloudStatusText"
+                               Text="Provider: Not connected (OneDrive / extensible)"
+                               Foreground="{StaticResource TextMutedBrush}"
+                               FontSize="13"
+                               Margin="0,6,0,10" />
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="Connect Cloud Account"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                Click="OnConnectCloudClick" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- 2. World Selection Card -->
+            <Border Style="{StaticResource CardBorderStyle}">
+                <StackPanel>
+                    <TextBlock Text="2. Minecraft Bedrock World"
+                               Foreground="{StaticResource TextPrimaryBrush}"
+                               FontSize="15"
+                               FontWeight="SemiBold" />
+                    <TextBlock x:Name="WorldPathText"
+                               Text="World folder: Detecting..."
+                               Foreground="{StaticResource TextMutedBrush}"
+                               FontSize="13"
+                               TextWrapping="Wrap"
+                               Margin="0,6,0,10" />
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="Auto-Detect Worlds"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                Margin="0,0,8,0"
+                                Click="OnAutoDetectWorldClick" />
+                        <Button Content="Browse Folder..."
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                Click="OnBrowseWorldClick" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- 3. Sync Actions Card -->
+            <Border Style="{StaticResource CardBorderStyle}">
+                <StackPanel>
+                    <TextBlock Text="3. Sync Actions"
+                               Foreground="{StaticResource TextPrimaryBrush}"
+                               FontSize="15"
+                               FontWeight="SemiBold"
+                               Margin="0,0,0,10" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0"
+                                Content="Local Backup"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                Click="OnBackupClick" />
+                        <Button Grid.Column="2"
+                                Content="Publish to Cloud"
+                                Background="{StaticResource AccentGreenBrush}"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                Click="OnPublishClick" />
+                        <Button Grid.Column="4"
+                                Content="Import from Cloud"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                Click="OnImportClick" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- 4. Activity Log Card -->
+            <Border Style="{StaticResource CardBorderStyle}">
+                <StackPanel>
+                    <TextBlock Text="Activity Log"
+                               Foreground="{StaticResource TextPrimaryBrush}"
+                               FontSize="15"
+                               FontWeight="SemiBold"
+                               Margin="0,0,0,8" />
+                    <TextBox x:Name="ActivityLogBox"
+                             IsReadOnly="True"
+                             TextWrapping="Wrap"
+                             VerticalScrollBarVisibility="Auto"
+                             Height="160"
+                             Background="#0E1014"
+                             Foreground="{StaticResource TextMutedBrush}"
+                             BorderBrush="{StaticResource BorderDarkBrush}"
+                             FontFamily="Consolas"
+                             FontSize="12"
+                             Padding="8" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Window>
