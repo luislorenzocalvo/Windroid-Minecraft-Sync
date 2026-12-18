@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.2] - 2026-12-18
+
+### Changed
+- **Strict Automatic Import Contract (`MinecraftSync_Bidireccional.ps1`, `MinecraftSync_Bidireccional_v031.ps1`):** Automatic `incoming` imports now strictly require both `.READY` (`status="READY"` + valid 64-hex `sha256`) and `.manifest.json` (`size_bytes > 0` + matching `sha256`), plus a read-only ZIP structure check (`Test-McworldArchiveReadable` verifying `level.dat` and `db/`) before modifying `ImportRecovery` or the active world.
+- **Explicit Manual `-ImportFile` Semantics:** Sidecars remain optional for manual `-ImportFile` imports (strictly validated if present; explicit warning emitted if both are absent).
+- **Safer `ImportRecovery` Swap (`Update-ImportRecovery`):** Replaced direct deletion prior to move with a staged swap via `.previous_ImportRecovery_<Stamp>` and rollback if moving the new copy fails.
+- **Documentation Precision (`README.md`):** Clarified that the project currently provides per-platform publish/import (not automatic bidirectional sync or conflict resolution), documented that Android `.mcworld` imports duplicate worlds with a new folder name, and distinguished transient install rollback (`.minecraft_previous_<Stamp>`) from durable `ImportRecovery`.
+
 ## [0.3.1] - 2026-11-26
 
 ### Added

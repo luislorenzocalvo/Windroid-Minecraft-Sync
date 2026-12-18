@@ -259,23 +259,80 @@ function New-VerifiedMcworld {
     }
 }
 
+function Test-ValidSha256 {
+    param([string]$Value)
+    return (-not [string]::IsNullOrWhiteSpace($Value)) -and ($Value -match '^[0-9a-fA-F]{64}$')
+}
+
+function Test-McworldArchiveReadable {
+    param([Parameter(Mandatory)][string]$ArchivePath)
+
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $Zip = $null
+    try {
+        $Zip = [System.IO.Compression.ZipFile]::OpenRead($ArchivePath)
+        $EntryNames = @($Zip.Entries | ForEach-Object { $_.FullName.Replace('\', '/') })
+        $HasLevelDat = @($EntryNames | Where-Object { $_ -match '(^|/)level\.dat$' }).Count -gt 0
+        $HasDb = @($EntryNames | Where-Object { $_ -match '(^|/)db/.+' }).Count -gt 0
+        if (-not $HasLevelDat -or -not $HasDb) {
+            throw "El archivo .mcworld está incompleto (faltan level.dat o db/ dentro del ZIP)."
+        }
+    }
+    catch {
+        throw "El archivo .mcworld no es un ZIP válido o está incompleto: $($_.Exception.Message)"
+    }
+    finally {
+        if ($null -ne $Zip) {
+            $Zip.Dispose()
+        }
+    }
+}
+
 function Test-McworldPackageIntegrity {
     param(
         [Parameter(Mandatory)][string]$ArchivePath,
         [string]$ManifestPath,
-        [string]$ReadyPath
+        [string]$ReadyPath,
+        [switch]$RequireContract
     )
+
+    $ArchiveLeaf = Split-Path -Leaf $ArchivePath
+    $HasReady = $ReadyPath -and (Test-Path -LiteralPath $ReadyPath -PathType Leaf)
+    $HasManifest = $ManifestPath -and (Test-Path -LiteralPath $ManifestPath -PathType Leaf)
+
+    if ($RequireContract) {
+        if (-not $HasReady) {
+            throw "Falta el marcador obligatorio .READY para '$ArchiveLeaf'."
+        }
+        if (-not $HasManifest) {
+            throw "Falta el archivo obligatorio .manifest.json para '$ArchiveLeaf'."
+        }
+    }
+    elseif (-not $HasReady -and -not $HasManifest) {
+        Write-Warning "ImportFile manual sin .READY ni .manifest.json: se omite la verificación de contrato externo."
+        return
+    }
 
     $ExpectedSha256 = $null
     $ExpectedSize = $null
 
-    if ($ReadyPath -and (Test-Path -LiteralPath $ReadyPath -PathType Leaf)) {
+    if ($HasReady) {
         try {
             $ReadyData = Get-Content -LiteralPath $ReadyPath -Raw -Encoding UTF8 | ConvertFrom-Json
-            if ($ReadyData.status -and ($ReadyData.status -ne 'READY')) {
-                throw "El marcador READY no tiene estado válido: $($ReadyData.status)"
+            if ($null -eq $ReadyData) { throw "Contenido JSON vacío." }
+            if ($ReadyData.status -cne 'READY') {
+                throw "El marcador READY no tiene status='READY' (valor: '$($ReadyData.status)')."
+            }
+            if ($ReadyData.filename -and ([string]$ReadyData.filename -ne $ArchiveLeaf)) {
+                throw "El campo filename de READY ('$($ReadyData.filename)') no coincide con '$ArchiveLeaf'."
+            }
+            if ($RequireContract -and -not (Test-ValidSha256 -Value ([string]$ReadyData.sha256))) {
+                throw "El marcador READY no contiene un sha256 válido de 64 caracteres hexadecimales."
             }
             if ($ReadyData.sha256) {
+                if (-not (Test-ValidSha256 -Value ([string]$ReadyData.sha256))) {
+                    throw "El sha256 en READY no tiene formato válido."
+                }
                 $ExpectedSha256 = [string]$ReadyData.sha256
             }
         }
@@ -284,20 +341,35 @@ function Test-McworldPackageIntegrity {
         }
     }
 
-    if ($ManifestPath -and (Test-Path -LiteralPath $ManifestPath -PathType Leaf)) {
+    if ($HasManifest) {
         try {
             $ManifestData = Get-Content -LiteralPath $ManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
-            if ($ManifestData.snapshot) {
-                if ($ManifestData.snapshot.sha256) {
-                    $ManifestSha = [string]$ManifestData.snapshot.sha256
-                    if ($ExpectedSha256 -and ($ExpectedSha256 -ine $ManifestSha)) {
-                        throw "El SHA-256 de READY y manifest.json no coinciden."
-                    }
-                    $ExpectedSha256 = $ManifestSha
+            if ($null -eq $ManifestData -or $null -eq $ManifestData.snapshot) {
+                throw "Falta la sección 'snapshot' en manifest.json."
+            }
+            if ($ManifestData.snapshot.filename -and ([string]$ManifestData.snapshot.filename -ne $ArchiveLeaf)) {
+                throw "El campo snapshot.filename ('$($ManifestData.snapshot.filename)') no coincide con '$ArchiveLeaf'."
+            }
+            if ($RequireContract) {
+                if (-not (Test-ValidSha256 -Value ([string]$ManifestData.snapshot.sha256))) {
+                    throw "El manifest.json no contiene un snapshot.sha256 válido."
                 }
-                if ($null -ne $ManifestData.snapshot.size_bytes) {
-                    $ExpectedSize = [int64]$ManifestData.snapshot.size_bytes
+                if ($null -eq $ManifestData.snapshot.size_bytes -or ([int64]$ManifestData.snapshot.size_bytes -le 0)) {
+                    throw "El manifest.json no contiene un snapshot.size_bytes válido (> 0)."
                 }
+            }
+            if ($ManifestData.snapshot.sha256) {
+                $ManifestSha = [string]$ManifestData.snapshot.sha256
+                if (-not (Test-ValidSha256 -Value $ManifestSha)) {
+                    throw "El snapshot.sha256 en manifest.json no tiene formato válido."
+                }
+                if ($ExpectedSha256 -and ($ExpectedSha256 -ine $ManifestSha)) {
+                    throw "El SHA-256 de READY y manifest.json no coinciden."
+                }
+                $ExpectedSha256 = $ManifestSha
+            }
+            if ($null -ne $ManifestData.snapshot.size_bytes) {
+                $ExpectedSize = [int64]$ManifestData.snapshot.size_bytes
             }
         }
         catch {
@@ -322,6 +394,45 @@ function Test-McworldPackageIntegrity {
     }
 }
 
+function Update-ImportRecovery {
+    param(
+        [Parameter(Mandatory)][string]$SourceWorld,
+        [Parameter(Mandatory)][string]$RecoveryPath,
+        [Parameter(Mandatory)][string]$Stamp
+    )
+
+    $RecoveryParent = Split-Path -Parent $RecoveryPath
+    New-Item -ItemType Directory -Path $RecoveryParent -Force | Out-Null
+    $PendingPath = Join-Path $RecoveryParent ('.pending_ImportRecovery_' + $Stamp)
+    $PreviousPath = Join-Path $RecoveryParent ('.previous_ImportRecovery_' + $Stamp)
+
+    Write-Host "Creando/actualizando ImportRecovery..."
+    try {
+        Copy-World -Source $SourceWorld -Destination $PendingPath
+        if (Test-Path -LiteralPath $RecoveryPath) {
+            Move-Item -LiteralPath $RecoveryPath -Destination $PreviousPath
+        }
+        try {
+            Move-Item -LiteralPath $PendingPath -Destination $RecoveryPath
+        }
+        catch {
+            if ((Test-Path -LiteralPath $PreviousPath) -and -not (Test-Path -LiteralPath $RecoveryPath)) {
+                Move-Item -LiteralPath $PreviousPath -Destination $RecoveryPath -ErrorAction SilentlyContinue
+            }
+            throw
+        }
+        if (Test-Path -LiteralPath $PreviousPath) {
+            Remove-Item -LiteralPath $PreviousPath -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        Write-Host "ImportRecovery lista en: $RecoveryPath" -ForegroundColor Green
+    }
+    finally {
+        if (Test-Path -LiteralPath $PendingPath) {
+            Remove-Item -LiteralPath $PendingPath -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
 function Get-McworldSource {
     param([string]$RequestedFile, [Parameter(Mandatory)][string]$IncomingPath)
 
@@ -338,6 +449,7 @@ function Get-McworldSource {
         Test-McworldPackageIntegrity -ArchivePath $Resolved `
             -ManifestPath ($(if ($HasManifest) { $SidecarManifest } else { $null })) `
             -ReadyPath ($(if ($HasReady) { $SidecarReady } else { $null }))
+        Test-McworldArchiveReadable -ArchivePath $Resolved
 
         return [PSCustomObject]@{
             ArchivePath    = $Resolved
@@ -389,7 +501,9 @@ function Get-McworldSource {
     $Selected = $ReadyPackages[0]
     Test-McworldPackageIntegrity -ArchivePath $Selected.ArchivePath `
         -ManifestPath $Selected.ManifestPath `
-        -ReadyPath $Selected.ReadyPath
+        -ReadyPath $Selected.ReadyPath `
+        -RequireContract
+    Test-McworldArchiveReadable -ArchivePath $Selected.ArchivePath
 
     return $Selected
 }
@@ -602,18 +716,8 @@ try {
         $SourceArchive = $SourcePkg.ArchivePath
         Write-Host "Archivo que se va a importar: $SourceArchive"
 
-        # Dedicated ImportRecovery: always replaced atomically before modifying the active world.
-        $RecoveryParent = Split-Path -Parent $ImportRecovery
-        New-Item -ItemType Directory -Path $RecoveryParent -Force | Out-Null
-        $TempRecoveryPath = Join-Path $RecoveryParent ('.pending_ImportRecovery_' + $Stamp)
-        Write-Host "Creando/actualizando ImportRecovery..."
-        Copy-World -Source $WorldPath -Destination $TempRecoveryPath
-        if (Test-Path -LiteralPath $ImportRecovery) {
-            Remove-Item -LiteralPath $ImportRecovery -Recurse -Force
-        }
-        Move-Item -LiteralPath $TempRecoveryPath -Destination $ImportRecovery
-        $TempRecoveryPath = $null
-        Write-Host "ImportRecovery lista en: $ImportRecovery" -ForegroundColor Green
+        # Dedicated ImportRecovery: staged swap with rollback before modifying the active world.
+        Update-ImportRecovery -SourceWorld $WorldPath -RecoveryPath $ImportRecovery -Stamp $Stamp
 
         Write-Host "Validando e importando el mundo..."
         Import-McworldSafely -ArchivePath $SourceArchive -DestinationWorld $WorldPath -WorkRoot $env:TEMP -Stamp $Stamp
