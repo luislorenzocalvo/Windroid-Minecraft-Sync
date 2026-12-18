@@ -1,13 +1,15 @@
-# WMSync Windows (v1 Scaffold)
+# WMSync Windows (v1 Alpha)
 
-Native **C# / .NET 8 (WPF)** project skeleton for **Windroid Minecraft Sync**.
+Native **C# / .NET 8 (WPF)** desktop client for **Windroid Minecraft Sync**, backed by `rclone` (`ICloudStorageProvider`) and the hardened **v0.3.2** package contract.
 
-## Architecture
-- `Models/PackageManifest.cs`: v0.3.2 `.manifest.json` + `.READY` data models.
-- `Services/ICloudStorageProvider.cs`: Provider-agnostic cloud interface (OneDrive, Google Drive, WebDAV/Nextcloud, or `rclone`).
-- `Services/WorldDiscoveryService.cs`: Auto-detects Bedrock worlds in standard Windows GDK and UWP paths.
-- `Services/WorldPackageService.cs`: ZIP readability (`level.dat` + `db/`) and SHA-256 verification helpers.
-- `MainWindow.xaml` / `MainWindow.xaml.cs`: Dark UI shell aligned with the Android Material 3 client.
+## Implemented Features
+- **Guided OneDrive Connection (`RcloneCloudStorageProvider`):** Detects `rclone.exe` automatically (app folder, `PATH`, or WinGet packages), checks connection status, and runs browser OAuth (`rclone authorize "onedrive"` + `rclone config create ... drive_type=personal`) without manual terminal steps.
+- **World Auto-Discovery (`WorldDiscoveryService`):** Finds Minecraft Bedrock worlds in standard Windows GDK (`%APPDATA%\Minecraft Bedrock\...`) and UWP (`%LOCALAPPDATA%\Packages\...`) paths, or lets you browse manually.
+- **Verified `Backup`, `Publish`, and `Import` (`WorldSyncService` + `WorldPackageService`):**
+  - Verifies Minecraft is closed before touching files.
+  - Creates SHA-256 verified `.mcworld` archives, `.manifest.json`, and `.READY` markers (`Publish`), verifying remote sizes and server-side `quickxor` hashes.
+  - Enforces strict `.READY` + `.manifest.json` (`size_bytes > 0`, 64-hex `sha256`) + readable ZIP checks before touching `ImportRecovery` or the active world (`Import`).
+  - Uses staged `ImportRecovery` swap (`.previous_ImportRecovery_*` rollback) and `.minecraft_previous_*` install rollback, then archives imported remote files into `incoming/processed`.
 
 ## Build & Run
 ```powershell

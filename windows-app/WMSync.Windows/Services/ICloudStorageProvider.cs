@@ -13,10 +13,12 @@ public interface ICloudStorageProvider
     Task<bool> ConnectAsync(CancellationToken cancellationToken = default);
     Task DisconnectAsync(CancellationToken cancellationToken = default);
 
+    Task EnsureDirectoryAsync(string remoteFolder, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<RemoteFileEntry>> ListRemoteFilesAsync(string remoteFolder, CancellationToken cancellationToken = default);
     Task UploadFileAsync(string localPath, string remotePath, CancellationToken cancellationToken = default);
     Task DownloadFileAsync(string remotePath, string localPath, CancellationToken cancellationToken = default);
     Task MoveRemoteFileAsync(string sourceRemotePath, string targetRemotePath, CancellationToken cancellationToken = default);
+    Task VerifyRemoteMatchesLocalAsync(string localPath, string remotePath, CancellationToken cancellationToken = default);
 }
 
 public sealed record RemoteFileEntry(
