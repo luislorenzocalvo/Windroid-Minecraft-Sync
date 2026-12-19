@@ -179,19 +179,9 @@
                                        Margin="0,0,0,8" />
                             <ComboBox x:Name="WorldsComboBox"
                                       MinHeight="58"
-                                      Padding="8,6"
                                       FontSize="14"
-                                      Background="{StaticResource SurfaceInsetBrush}"
-                                      Foreground="{StaticResource TextPrimaryBrush}"
-                                      BorderBrush="{StaticResource BorderDarkBrush}"
+                                      Style="{StaticResource DarkComboBoxStyle}"
                                       SelectionChanged="OnWorldSelectionChanged">
-                                <ComboBox.ItemContainerStyle>
-                                    <Style TargetType="ComboBoxItem">
-                                        <Setter Property="Background" Value="{StaticResource CardDarkBrush}" />
-                                        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
-                                        <Setter Property="Padding" Value="8,6" />
-                                    </Style>
-                                </ComboBox.ItemContainerStyle>
                                 <ComboBox.ItemTemplate>
                                     <DataTemplate>
                                         <Grid Height="44">
@@ -373,7 +363,7 @@
                             <ComboBox x:Name="LanguageComboBox"
                                       Width="240"
                                       HorizontalAlignment="Left"
-                                      Padding="8,6"
+                                      Style="{StaticResource DarkComboBoxStyle}"
                                       SelectionChanged="OnLanguageSelectionChanged" />
                         </StackPanel>
                     </Border>
@@ -477,8 +467,8 @@
                                                VerticalAlignment="Center"
                                                Margin="0,0,8,0" />
                                     <ComboBox x:Name="KeepBackupsComboBox"
-                                              Width="65"
-                                              Padding="6,4"
+                                              Width="72"
+                                              Style="{StaticResource DarkComboBoxStyle}"
                                               SelectionChanged="OnKeepBackupsChanged" />
                                 </StackPanel>
                                 <CheckBox x:Name="CreateBackupCheckBox"
