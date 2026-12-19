@@ -269,7 +269,16 @@ public sealed class WorldSyncService
         var name = settings.CloudWorldName.Trim();
         if (string.IsNullOrWhiteSpace(name))
         {
-            throw new InvalidOperationException("Enter a Cloud World Name before syncing.");
+            throw new ArgumentException("Enter a Cloud World Name before syncing.");
+        }
+        if (name.Contains("..", StringComparison.Ordinal) ||
+            name.Contains('/') ||
+            name.Contains('\\') ||
+            name.StartsWith('.') ||
+            name.EndsWith('.') ||
+            name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        {
+            throw new ArgumentException($"Invalid Cloud World Name '{name}'. Use a single folder name without path separators or invalid characters.");
         }
         return name;
     }

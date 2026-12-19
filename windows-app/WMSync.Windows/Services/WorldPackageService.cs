@@ -106,7 +106,7 @@ public sealed partial class WorldPackageService
         finally
         {
             if (File.Exists(zipPath)) File.Delete(zipPath);
-            if (Directory.Exists(verifyDir)) Directory.Delete(verifyDir, recursive: true);
+            DeleteDirectoryForce(verifyDir);
         }
     }
 
@@ -265,17 +265,11 @@ public sealed partial class WorldPackageService
                 throw;
             }
 
-            if (Directory.Exists(previousPath))
-            {
-                Directory.Delete(previousPath, recursive: true);
-            }
+            DeleteDirectoryForce(previousPath);
         }
         finally
         {
-            if (Directory.Exists(pendingPath))
-            {
-                try { Directory.Delete(pendingPath, recursive: true); } catch { }
-            }
+            DeleteDirectoryForce(pendingPath);
         }
     }
 
@@ -307,7 +301,7 @@ public sealed partial class WorldPackageService
             {
                 if (originalMoved && Directory.Exists(destinationWorld))
                 {
-                    try { Directory.Delete(destinationWorld, recursive: true); } catch { }
+                    try { DeleteDirectoryForce(destinationWorld); } catch { }
                 }
                 if (originalMoved && Directory.Exists(previousWorld))
                 {
@@ -319,7 +313,7 @@ public sealed partial class WorldPackageService
 
             if (Directory.Exists(previousWorld))
             {
-                Directory.Delete(previousWorld, recursive: true);
+                DeleteDirectoryForce(previousWorld);
                 originalMoved = false;
             }
         }
@@ -333,10 +327,7 @@ public sealed partial class WorldPackageService
         }
         finally
         {
-            if (Directory.Exists(stageRoot))
-            {
-                try { Directory.Delete(stageRoot, recursive: true); } catch { }
-            }
+            try { DeleteDirectoryForce(stageRoot); } catch { }
         }
     }
 
@@ -358,9 +349,28 @@ public sealed partial class WorldPackageService
         var toDelete = validFolders.Skip(keep).ToList();
         foreach (var old in toDelete)
         {
-            old.Delete(recursive: true);
+            DeleteDirectoryForce(old.FullName);
         }
         return toDelete.Count;
+    }
+
+    public static void DeleteDirectoryForce(string path)
+    {
+        if (!Directory.Exists(path))
+        {
+            return;
+        }
+
+        foreach (var file in Directory.GetFiles(path, "*", SearchOption.AllDirectories))
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+        }
+        foreach (var dir in Directory.GetDirectories(path, "*", SearchOption.AllDirectories))
+        {
+            File.SetAttributes(dir, FileAttributes.Directory);
+        }
+        File.SetAttributes(path, FileAttributes.Directory);
+        Directory.Delete(path, recursive: true);
     }
 
     public string ComputeSha256(string filePath)
