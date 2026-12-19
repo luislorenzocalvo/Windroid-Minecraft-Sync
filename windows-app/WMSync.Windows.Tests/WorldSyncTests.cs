@@ -312,6 +312,35 @@ public sealed class WorldSyncTests : IDisposable
         Assert.True(Directory.Exists(Path.Combine(initialDir, "CustomManualFolder")));
     }
 
+    [Fact]
+    public void GetWorldDisplayName_ReadsLevelNameTxt_AndFallsBackToFolderName()
+    {
+        var namedDir = Path.Combine(_root, "worlds", "AbCdEfGh123=");
+        CreateWorldFiles(namedDir, "RAW_TAG");
+        File.WriteAllText(Path.Combine(namedDir, "levelname.txt"), "  Survival Realm  ");
+        Assert.Equal("Survival Realm", WorldDiscoveryService.GetWorldDisplayName(namedDir));
+
+        var noTxtDir = Path.Combine(_root, "worlds", "PlainFolderId");
+        Directory.CreateDirectory(noTxtDir);
+        Assert.Equal("PlainFolderId", WorldDiscoveryService.GetWorldDisplayName(noTxtDir));
+    }
+
+    [Fact]
+    public void LocalizationService_SupportsAllSevenLanguagesWithCompleteKeys()
+    {
+        var expectedLangs = new[] { "en", "es", "pt", "it", "ru", "zh", "ja" };
+        Assert.Equal(expectedLangs.Length, LocalizationService.SupportedLanguages.Count);
+
+        var allKeys = LocalizationService.GetAllKeysForValidation();
+        foreach (var lang in expectedLangs)
+        {
+            foreach (var key in allKeys)
+            {
+                Assert.True(LocalizationService.HasKey(lang, key), $"Missing key '{key}' in language '{lang}'");
+            }
+        }
+    }
+
     private static void ForceDeleteDirectory(string path)
     {
         if (!Directory.Exists(path)) return;

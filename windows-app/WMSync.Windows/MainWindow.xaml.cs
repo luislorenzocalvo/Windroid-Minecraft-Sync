@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -9,36 +10,166 @@ namespace WMSync.Windows;
 
 public partial class MainWindow : Window
 {
+    private const string RepoUrl = "https://github.com/luislorenzocalvo/Windroid-Minecraft-Sync";
+    private const string ReleasesUrl = "https://github.com/luislorenzocalvo/Windroid-Minecraft-Sync/releases";
+    private const string IssuesUrl = "https://github.com/luislorenzocalvo/Windroid-Minecraft-Sync/issues";
+
     private readonly SettingsService _settingsService = new();
     private readonly WorldDiscoveryService _worldDiscovery = new();
     private readonly WorldPackageService _packageService = new();
+    private readonly LocalizationService _loc = new();
     private readonly WorldSyncService _syncService;
     private readonly RcloneCloudStorageProvider _cloudProvider;
     private readonly AppSettings _settings;
     private readonly IProgress<string> _logProgress;
     private bool _isInitializing = true;
     private bool _isBusy;
+    private bool _isCloudConnected;
 
     public MainWindow()
     {
         InitializeComponent();
 
         _settings = _settingsService.Load();
+        _loc.SetLanguage(_settings.Language);
         _cloudProvider = new RcloneCloudStorageProvider(_settings.RemoteName);
         _syncService = new WorldSyncService(_packageService);
         _logProgress = new Progress<string>(AppendLog);
 
+        InitializeLanguageCombo();
+        InitializeKeepBackupsCombo();
+
         RemoteNameBox.Text = _settings.RemoteName;
         CloudWorldNameBox.Text = _settings.CloudWorldName;
+        BackupsFolderBox.Text = _settings.BackupsRoot;
         CreateBackupCheckBox.IsChecked = _settings.CreateLocalBackup;
 
         _isInitializing = false;
 
+        ApplyLocalization();
+        ShowPage(0);
         AppendLog("[WMSync] Windows v1 initialized.");
         DetectWorlds();
         UpdateSummaryTiles();
         _ = RefreshCloudStatusAsync();
     }
+
+    private void InitializeLanguageCombo()
+    {
+        LanguageComboBox.Items.Clear();
+        foreach (var lang in LocalizationService.SupportedLanguages)
+        {
+            LanguageComboBox.Items.Add(new ComboBoxItem
+            {
+                Content = lang.NativeName,
+                Tag = lang.Code
+            });
+        }
+
+        for (var i = 0; i < LanguageComboBox.Items.Count; i++)
+        {
+            if (LanguageComboBox.Items[i] is ComboBoxItem item &&
+                string.Equals(item.Tag as string, _loc.CurrentLanguage, StringComparison.OrdinalIgnoreCase))
+            {
+                LanguageComboBox.SelectedIndex = i;
+                break;
+            }
+        }
+    }
+
+    private void InitializeKeepBackupsCombo()
+    {
+        KeepBackupsComboBox.Items.Clear();
+        foreach (var count in new[] { 1, 2, 3, 5, 10 })
+        {
+            KeepBackupsComboBox.Items.Add(new ComboBoxItem { Content = count.ToString(), Tag = count });
+        }
+
+        var idx = Array.IndexOf(new[] { 1, 2, 3, 5, 10 }, _settings.KeepLocalBackups);
+        KeepBackupsComboBox.SelectedIndex = idx >= 0 ? idx : 2;
+    }
+
+    private void ApplyLocalization()
+    {
+        AppSubtitleText.Text = _loc.Get("AppSubtitle");
+        NavSyncButton.Content = _loc.Get("NavSync");
+        NavSettingsButton.Content = _loc.Get("NavSettings");
+        NavHelpButton.Content = _loc.Get("NavHelp");
+        NavContactButton.Content = _loc.Get("NavContact");
+
+        PageSyncTitleText.Text = _loc.Get("PageSyncTitle");
+        PageSyncSubtitleText.Text = _loc.Get("PageSyncSubtitle");
+        TileCloudTargetLabel.Text = _loc.Get("TileCloudTarget");
+        TileActiveWorldLabel.Text = _loc.Get("TileActiveWorld");
+        TileRecoveryPolicyLabel.Text = _loc.Get("TileRecoveryPolicy");
+        WorldQuickSelectTitleText.Text = _loc.Get("WorldQuickSelectTitle");
+        ActionsTitleText.Text = _loc.Get("ActionsTitle");
+        CloseMinecraftWarnText.Text = _loc.Get("CloseMinecraftWarn");
+        BackupButton.Content = _loc.Get("BtnLocalBackup");
+        PublishButton.Content = _loc.Get("BtnPublish");
+        ImportButton.Content = _loc.Get("BtnImport");
+        LogTitleText.Text = _loc.Get("LogTitle");
+        ClearLogButton.Content = _loc.Get("BtnClearLog");
+
+        PageSettingsTitleText.Text = _loc.Get("PageSettingsTitle");
+        PageSettingsSubtitleText.Text = _loc.Get("PageSettingsSubtitle");
+        LangCardTitleText.Text = _loc.Get("LangCardTitle");
+        LangLabelText.Text = _loc.Get("LangLabel");
+        CloudCardTitleText.Text = _loc.Get("CloudCardTitle");
+        CloudCardDescText.Text = _loc.Get("CloudCardDesc");
+        RemoteLabelText.Text = _loc.Get("RemoteLabel");
+        CloudWorldNameLabelText.Text = _loc.Get("CloudWorldNameLabel");
+        ConnectCloudButton.Content = _loc.Get("BtnConnectOneDrive");
+        CheckCloudButton.Content = _loc.Get("BtnCheckConn");
+        WorldCardTitleText.Text = _loc.Get("WorldCardTitle");
+        WorldCardDescText.Text = _loc.Get("WorldCardDesc");
+        RefreshWorldsButton.Content = _loc.Get("BtnAutoDetect");
+        BrowseWorldButton.Content = _loc.Get("BtnBrowseWorld");
+        BackupsFolderLabelText.Text = _loc.Get("BackupsFolderLabel");
+        BrowseBackupsButton.Content = _loc.Get("BtnBrowseBackups");
+        KeepBackupsLabelText.Text = _loc.Get("KeepBackupsLabel");
+        CreateBackupCheckBox.Content = _loc.Get("CheckCreateBackup");
+
+        PageHelpTitleText.Text = _loc.Get("PageHelpTitle");
+        PageHelpSubtitleText.Text = _loc.Get("PageHelpSubtitle");
+        HelpActionsTitleText.Text = _loc.Get("HelpActionsTitle");
+        HelpActionsBodyText.Text = _loc.Get("HelpActionsBody");
+        HelpRecoveryTitleText.Text = _loc.Get("HelpRecoveryTitle");
+        HelpRecoveryBodyText.Text = _loc.Get("HelpRecoveryBody");
+        HelpFoldersTitleText.Text = _loc.Get("HelpFoldersTitle");
+        HelpFoldersBodyText.Text = _loc.Get("HelpFoldersBody");
+
+        PageContactTitleText.Text = _loc.Get("PageContactTitle");
+        PageContactSubtitleText.Text = _loc.Get("PageContactSubtitle");
+        ContactRepoTitleText.Text = _loc.Get("ContactRepoTitle");
+        ContactRepoDescText.Text = _loc.Get("ContactRepoDesc");
+        OpenRepoButton.Content = _loc.Get("BtnOpenRepo");
+        OpenReleasesButton.Content = _loc.Get("BtnOpenReleases");
+        OpenIssuesButton.Content = _loc.Get("BtnReportIssue");
+
+        UpdateCloudBadge();
+        UpdateSummaryTiles();
+    }
+
+    private void ShowPage(int index)
+    {
+        PageSync.Visibility = index == 0 ? Visibility.Visible : Visibility.Collapsed;
+        PageSettings.Visibility = index == 1 ? Visibility.Visible : Visibility.Collapsed;
+        PageHelp.Visibility = index == 2 ? Visibility.Visible : Visibility.Collapsed;
+        PageContact.Visibility = index == 3 ? Visibility.Visible : Visibility.Collapsed;
+
+        var normal = (Style)FindResource("SidebarButtonStyle");
+        var active = (Style)FindResource("SidebarActiveButtonStyle");
+        NavSyncButton.Style = index == 0 ? active : normal;
+        NavSettingsButton.Style = index == 1 ? active : normal;
+        NavHelpButton.Style = index == 2 ? active : normal;
+        NavContactButton.Style = index == 3 ? active : normal;
+    }
+
+    private void OnNavSyncClick(object sender, RoutedEventArgs e) => ShowPage(0);
+    private void OnNavSettingsClick(object sender, RoutedEventArgs e) => ShowPage(1);
+    private void OnNavHelpClick(object sender, RoutedEventArgs e) => ShowPage(2);
+    private void OnNavContactClick(object sender, RoutedEventArgs e) => ShowPage(3);
 
     private void DetectWorlds()
     {
@@ -52,7 +183,7 @@ public partial class MainWindow : Window
             {
                 WorldsComboBox.Items.Add(new ComboBoxItem
                 {
-                    Content = $"{w.DisplayName} ({w.FolderName})",
+                    Content = w.DisplayName,
                     Tag = w.FolderPath
                 });
             }
@@ -65,19 +196,19 @@ public partial class MainWindow : Window
                 if (matchingIndex >= 0)
                 {
                     WorldsComboBox.SelectedIndex = matchingIndex;
-                    WorldPathText.Text = $"World folder: {worlds[matchingIndex].FolderPath}";
-                    AppendLog($"[Discovery] Found {worlds.Count} world(s). Restored: {worlds[matchingIndex].DisplayName}");
+                    WorldPathText.Text = worlds[matchingIndex].FolderPath;
+                    AppendLog($"[Discovery] Found {worlds.Count} world(s). Active: {worlds[matchingIndex].DisplayName}");
                     return;
                 }
 
-                // Keep a manually browsed path if it is not in default AppData folders.
+                var customDisplay = WorldDiscoveryService.GetWorldDisplayName(_settings.SelectedWorldPath);
                 WorldsComboBox.Items.Add(new ComboBoxItem
                 {
-                    Content = $"Custom ({System.IO.Path.GetFileName(_settings.SelectedWorldPath)})",
+                    Content = string.IsNullOrWhiteSpace(customDisplay) ? _loc.Get("ActiveWorldCustom") : customDisplay,
                     Tag = _settings.SelectedWorldPath
                 });
                 WorldsComboBox.SelectedIndex = WorldsComboBox.Items.Count - 1;
-                WorldPathText.Text = $"World folder: {_settings.SelectedWorldPath}";
+                WorldPathText.Text = _settings.SelectedWorldPath;
                 return;
             }
 
@@ -85,42 +216,47 @@ public partial class MainWindow : Window
             {
                 WorldsComboBox.SelectedIndex = 0;
                 _settings.SelectedWorldPath = worlds[0].FolderPath;
-                WorldPathText.Text = $"World folder: {worlds[0].FolderPath}";
+                WorldPathText.Text = worlds[0].FolderPath;
                 _settingsService.Save(_settings);
                 AppendLog($"[Discovery] Found {worlds.Count} world(s). Selected: {worlds[0].DisplayName}");
             }
             else
             {
-                WorldPathText.Text = "World folder: No Bedrock world auto-detected. Use Browse Folder.";
+                WorldPathText.Text = _loc.Get("ActiveWorldNone");
                 AppendLog("[Discovery] No Bedrock worlds found in default AppData paths.");
             }
         }
         finally
         {
             _isInitializing = false;
+            UpdateSummaryTiles();
         }
     }
 
     private async Task RefreshCloudStatusAsync()
     {
         _cloudProvider.SetRemoteName(_settings.RemoteName);
-        var connected = await _cloudProvider.IsConnectedAsync();
-        if (connected)
+        _isCloudConnected = await _cloudProvider.IsConnectedAsync();
+        UpdateCloudBadge();
+        AppendLog(_isCloudConnected
+            ? $"[Cloud] Connected via {_cloudProvider.DisplayName}."
+            : "[Cloud] Remote is not connected yet.");
+    }
+
+    private void UpdateCloudBadge()
+    {
+        if (_isCloudConnected)
         {
             CloudStatusDot.Fill = (Brush)FindResource("EmeraldBrush");
-            CloudBadgeText.Text = $"Connected ({_settings.RemoteName}:)";
+            CloudBadgeText.Text = $"{_loc.Get("StatusConnected")} ({_settings.RemoteName}:)";
             CloudBadgeText.Foreground = (Brush)FindResource("EmeraldBrush");
-            AppendLog($"[Cloud] Connected via {_cloudProvider.DisplayName}.");
         }
         else
         {
             var hasRclone = RcloneCloudStorageProvider.ResolveRcloneExecutable() is not null;
             CloudStatusDot.Fill = (Brush)FindResource("AmberBrush");
-            CloudBadgeText.Text = hasRclone ? "Not connected" : "rclone.exe missing";
+            CloudBadgeText.Text = hasRclone ? _loc.Get("StatusNotConnected") : _loc.Get("StatusRcloneMissing");
             CloudBadgeText.Foreground = (Brush)FindResource("TextMutedBrush");
-            AppendLog(hasRclone
-                ? $"[Cloud] Remote '{_settings.RemoteName}:' is not connected yet. Click Connect OneDrive."
-                : "[Cloud] rclone.exe was not found. Install rclone or place rclone.exe next to the app.");
         }
     }
 
@@ -130,30 +266,18 @@ public partial class MainWindow : Window
         {
             _cloudProvider.SetRemoteName(_settings.RemoteName);
             AppendLog($"[Cloud] Starting OneDrive authorization for '{_settings.RemoteName}:'...");
-            var ok = await _cloudProvider.ConnectAsync();
-            if (ok)
-            {
-                CloudStatusDot.Fill = (Brush)FindResource("EmeraldBrush");
-                CloudBadgeText.Text = $"Connected ({_settings.RemoteName}:)";
-                CloudBadgeText.Foreground = (Brush)FindResource("EmeraldBrush");
-                AppendLog("[Cloud] OneDrive connected and verified.");
-            }
-            else
-            {
-                AppendLog("[Cloud] Authorization completed, but connection check failed.");
-            }
+            _isCloudConnected = await _cloudProvider.ConnectAsync();
+            UpdateCloudBadge();
+            AppendLog(_isCloudConnected
+                ? "[Cloud] OneDrive connected and verified."
+                : "[Cloud] Authorization completed, but connection check failed.");
         });
     }
 
     private async void OnCheckCloudClick(object sender, RoutedEventArgs e)
-    {
-        await RunOperationAsync("Check Connection", RefreshCloudStatusAsync);
-    }
+        => await RunOperationAsync("Check Connection", RefreshCloudStatusAsync);
 
-    private void OnAutoDetectWorldClick(object sender, RoutedEventArgs e)
-    {
-        DetectWorlds();
-    }
+    private void OnAutoDetectWorldClick(object sender, RoutedEventArgs e) => DetectWorlds();
 
     private void OnBrowseWorldClick(object sender, RoutedEventArgs e)
     {
@@ -167,7 +291,23 @@ public partial class MainWindow : Window
             _settings.SelectedWorldPath = dialog.FolderName;
             _settingsService.Save(_settings);
             DetectWorlds();
-            AppendLog($"[World] Selected manually: {dialog.FolderName}");
+            AppendLog($"[World] Selected manually: {WorldDiscoveryService.GetWorldDisplayName(dialog.FolderName)}");
+        }
+    }
+
+    private void OnBrowseBackupsClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = "Select Backups & ImportRecovery Root Folder"
+        };
+
+        if (dialog.ShowDialog() == true)
+        {
+            _settings.BackupsRoot = dialog.FolderName;
+            BackupsFolderBox.Text = dialog.FolderName;
+            _settingsService.Save(_settings);
+            AppendLog($"[Settings] Backups root updated: {dialog.FolderName}");
         }
     }
 
@@ -177,7 +317,30 @@ public partial class MainWindow : Window
         if (WorldsComboBox.SelectedItem is ComboBoxItem item && item.Tag is string path)
         {
             _settings.SelectedWorldPath = path;
-            WorldPathText.Text = $"World folder: {path}";
+            WorldPathText.Text = path;
+            _settingsService.Save(_settings);
+            UpdateSummaryTiles();
+        }
+    }
+
+    private void OnLanguageSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isInitializing) return;
+        if (LanguageComboBox.SelectedItem is ComboBoxItem item && item.Tag is string code)
+        {
+            _settings.Language = code;
+            _loc.SetLanguage(code);
+            _settingsService.Save(_settings);
+            ApplyLocalization();
+        }
+    }
+
+    private void OnKeepBackupsChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isInitializing) return;
+        if (KeepBackupsComboBox.SelectedItem is ComboBoxItem item && item.Tag is int count)
+        {
+            _settings.KeepLocalBackups = count;
             _settingsService.Save(_settings);
             UpdateSummaryTiles();
         }
@@ -201,33 +364,32 @@ public partial class MainWindow : Window
         SummaryRemoteText.Text = $"{remote}:MinecraftSync/{cloudWorld}";
 
         SummaryWorldText.Text = string.IsNullOrWhiteSpace(_settings.SelectedWorldPath)
-            ? "None selected"
-            : System.IO.Path.GetFileName(_settings.SelectedWorldPath);
+            ? _loc.Get("ActiveWorldNone")
+            : WorldDiscoveryService.GetWorldDisplayName(_settings.SelectedWorldPath);
 
         SummaryBackupText.Text = _settings.CreateLocalBackup
-            ? $"ImportRecovery + Keep {_settings.KeepLocalBackups} Backups"
-            : "ImportRecovery Only";
+            ? _loc.Format("PolicyWithBackup", _settings.KeepLocalBackups)
+            : _loc.Get("PolicyRecoveryOnly");
     }
 
-    private void OnClearLogClick(object sender, RoutedEventArgs e)
+    private void OnClearLogClick(object sender, RoutedEventArgs e) => ActivityLogBox.Clear();
+    private void OnOpenRepoClick(object sender, RoutedEventArgs e) => OpenUrl(RepoUrl);
+    private void OnOpenReleasesClick(object sender, RoutedEventArgs e) => OpenUrl(ReleasesUrl);
+    private void OnOpenIssuesClick(object sender, RoutedEventArgs e) => OpenUrl(IssuesUrl);
+
+    private static void OpenUrl(string url)
     {
-        ActivityLogBox.Clear();
+        Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
     }
 
     private async void OnBackupClick(object sender, RoutedEventArgs e)
-    {
-        await RunOperationAsync("Backup", () => _syncService.BackupAsync(_settings, _logProgress));
-    }
+        => await RunOperationAsync("Backup", () => _syncService.BackupAsync(_settings, _logProgress));
 
     private async void OnPublishClick(object sender, RoutedEventArgs e)
-    {
-        await RunOperationAsync("Publish", () => _syncService.PublishAsync(_settings, _cloudProvider, _logProgress));
-    }
+        => await RunOperationAsync("Publish", () => _syncService.PublishAsync(_settings, _cloudProvider, _logProgress));
 
     private async void OnImportClick(object sender, RoutedEventArgs e)
-    {
-        await RunOperationAsync("Import", () => _syncService.ImportAsync(_settings, _cloudProvider, _logProgress));
-    }
+        => await RunOperationAsync("Import", () => _syncService.ImportAsync(_settings, _cloudProvider, _logProgress));
 
     private async Task RunOperationAsync(string name, Func<Task> action)
     {
@@ -240,7 +402,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             AppendLog($"[ERROR] {name}: {ex.Message}");
-            MessageBox.Show(this, ex.Message, $"WMSync — {name} Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, ex.Message, $"WMSync — {name}", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
         {
@@ -255,6 +417,7 @@ public partial class MainWindow : Window
         CheckCloudButton.IsEnabled = !busy;
         RefreshWorldsButton.IsEnabled = !busy;
         BrowseWorldButton.IsEnabled = !busy;
+        BrowseBackupsButton.IsEnabled = !busy;
         BackupButton.IsEnabled = !busy;
         PublishButton.IsEnabled = !busy;
         ImportButton.IsEnabled = !busy;

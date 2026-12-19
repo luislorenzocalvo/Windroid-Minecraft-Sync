@@ -2,47 +2,35 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Windroid Minecraft Sync — Windows"
-        Width="860"
-        Height="720"
-        MinWidth="720"
-        MinHeight="600"
+        Width="980"
+        Height="700"
+        MinWidth="820"
+        MinHeight="580"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource BgDarkBrush}">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="22">
-            <!-- Header with Pixel Grass-Block Emblem & Live Cloud Pill -->
-            <DockPanel Margin="0,0,0,14">
-                <Border DockPanel.Dock="Right"
-                        Background="{StaticResource SurfaceInsetBrush}"
-                        BorderBrush="{StaticResource BorderDarkBrush}"
-                        BorderThickness="1"
-                        CornerRadius="14"
-                        Padding="12,6"
-                        VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Ellipse x:Name="CloudStatusDot"
-                                 Width="8"
-                                 Height="8"
-                                 Fill="{StaticResource AmberBrush}"
-                                 Margin="0,0,8,0"
-                                 VerticalAlignment="Center" />
-                        <TextBlock x:Name="CloudBadgeText"
-                                   Text="Checking..."
-                                   Foreground="{StaticResource TextPrimaryBrush}"
-                                   FontSize="12"
-                                   FontWeight="SemiBold" />
-                    </StackPanel>
-                </Border>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="225" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
 
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <!-- LEFT SIDEBAR -->
+        <Border Grid.Column="0"
+                Background="{StaticResource SidebarDarkBrush}"
+                BorderBrush="{StaticResource BorderDarkBrush}"
+                BorderThickness="0,0,1,0"
+                Padding="14,18">
+            <DockPanel LastChildFill="True">
+                <!-- Brand Header -->
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4,0,0,20">
                     <!-- Pure-XAML 4x4 Pixel Grass Block Emblem -->
                     <Border BorderBrush="{StaticResource BorderDarkBrush}"
                             BorderThickness="1"
                             CornerRadius="6"
                             ClipToBounds="True"
-                            Width="38"
-                            Height="38"
-                            Margin="0,0,12,0">
+                            Width="36"
+                            Height="36"
+                            Margin="0,0,10,0">
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="*" />
@@ -56,197 +44,100 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <!-- Row 0: Grass top -->
                             <Rectangle Grid.Row="0" Grid.Column="0" Fill="#22C55E" />
                             <Rectangle Grid.Row="0" Grid.Column="1" Fill="#4ADE80" />
                             <Rectangle Grid.Row="0" Grid.Column="2" Fill="#22C55E" />
                             <Rectangle Grid.Row="0" Grid.Column="3" Fill="#16A34A" />
-                            <!-- Row 1: Grass overhang + dirt -->
                             <Rectangle Grid.Row="1" Grid.Column="0" Fill="#16A34A" />
                             <Rectangle Grid.Row="1" Grid.Column="1" Fill="#78350F" />
                             <Rectangle Grid.Row="1" Grid.Column="2" Fill="#22C55E" />
                             <Rectangle Grid.Row="1" Grid.Column="3" Fill="#92400E" />
-                            <!-- Row 2: Dirt -->
                             <Rectangle Grid.Row="2" Grid.Column="0" Fill="#78350F" />
                             <Rectangle Grid.Row="2" Grid.Column="1" Fill="#92400E" />
                             <Rectangle Grid.Row="2" Grid.Column="2" Fill="#78350F" />
                             <Rectangle Grid.Row="2" Grid.Column="3" Fill="#451A03" />
-                            <!-- Row 3: Deep dirt -->
                             <Rectangle Grid.Row="3" Grid.Column="0" Fill="#451A03" />
                             <Rectangle Grid.Row="3" Grid.Column="1" Fill="#78350F" />
                             <Rectangle Grid.Row="3" Grid.Column="2" Fill="#92400E" />
                             <Rectangle Grid.Row="3" Grid.Column="3" Fill="#78350F" />
                         </Grid>
                     </Border>
-
                     <StackPanel VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="Windroid Minecraft Sync"
-                                       Foreground="{StaticResource TextPrimaryBrush}"
-                                       FontSize="20"
-                                       FontWeight="Bold" />
-                            <Border Background="#132A1E"
-                                    BorderBrush="#1E462F"
-                                    BorderThickness="1"
-                                    CornerRadius="5"
-                                    Padding="7,2"
-                                    Margin="10,0,0,0"
-                                    VerticalAlignment="Center">
-                                <TextBlock Text="v1.0-alpha"
-                                           Foreground="{StaticResource EmeraldBrush}"
-                                           FontSize="11"
-                                           FontWeight="SemiBold" />
-                            </Border>
-                        </StackPanel>
-                        <TextBlock Text="Bedrock World Sync · Windows Client (rclone + v0.3.2 Contract)"
+                        <TextBlock Text="WMSync"
+                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   FontSize="16"
+                                   FontWeight="Bold" />
+                        <TextBlock x:Name="AppSubtitleText"
+                                   Text="Windows Client"
                                    Foreground="{StaticResource TextMutedBrush}"
-                                   FontSize="12"
-                                   Margin="0,2,0,0" />
+                                   FontSize="11" />
                     </StackPanel>
                 </StackPanel>
-            </DockPanel>
 
-            <!-- Status Summary Strip -->
-            <Grid Margin="0,0,0,12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="10" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="10" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-
-                <Border Grid.Column="0" Style="{StaticResource StatTileStyle}">
-                    <StackPanel>
-                        <TextBlock Text="CLOUD TARGET" Foreground="{StaticResource TextMutedBrush}" FontSize="10" FontWeight="Bold" />
-                        <TextBlock x:Name="SummaryRemoteText" Text="onedrive:MinecraftSync/MyWorld" Foreground="{StaticResource TextPrimaryBrush}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,3,0,0" />
-                    </StackPanel>
-                </Border>
-
-                <Border Grid.Column="2" Style="{StaticResource StatTileStyle}">
-                    <StackPanel>
-                        <TextBlock Text="ACTIVE WORLD" Foreground="{StaticResource TextMutedBrush}" FontSize="10" FontWeight="Bold" />
-                        <TextBlock x:Name="SummaryWorldText" Text="Detecting..." Foreground="{StaticResource TextPrimaryBrush}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,3,0,0" />
-                    </StackPanel>
-                </Border>
-
-                <Border Grid.Column="4" Style="{StaticResource StatTileStyle}">
-                    <StackPanel>
-                        <TextBlock Text="RECOVERY POLICY" Foreground="{StaticResource TextMutedBrush}" FontSize="10" FontWeight="Bold" />
-                        <TextBlock x:Name="SummaryBackupText" Text="ImportRecovery + Local Backup" Foreground="{StaticResource TextPrimaryBrush}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,3,0,0" />
-                    </StackPanel>
-                </Border>
-            </Grid>
-
-            <!-- 2-Column Setup Row: Cloud Provider & Bedrock World -->
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="12" />
-                    <ColumnDefinition Width="1.2*" />
-                </Grid.ColumnDefinitions>
-
-                <!-- 1. Cloud Provider Card -->
-                <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}">
-                    <StackPanel>
-                        <TextBlock Text="1. Cloud Provider (rclone)"
+                <!-- Bottom Cloud Status Pill -->
+                <Border DockPanel.Dock="Bottom"
+                        Background="{StaticResource SurfaceInsetBrush}"
+                        BorderBrush="{StaticResource BorderDarkBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="10,8"
+                        Margin="0,12,0,0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse x:Name="CloudStatusDot"
+                                 Width="8"
+                                 Height="8"
+                                 Fill="{StaticResource AmberBrush}"
+                                 Margin="0,0,8,0"
+                                 VerticalAlignment="Center" />
+                        <TextBlock x:Name="CloudBadgeText"
+                                   Text="Checking..."
                                    Foreground="{StaticResource TextPrimaryBrush}"
-                                   FontSize="14"
-                                   FontWeight="Bold" />
-                        <TextBlock Text="Connects to OneDrive without leaving the app."
-                                   Foreground="{StaticResource TextMutedBrush}"
-                                   FontSize="12"
-                                   Margin="0,3,0,10" />
-
-                        <TextBlock Text="rclone Remote" Foreground="{StaticResource TextMutedBrush}" FontSize="11" Margin="0,0,0,4" />
-                        <TextBox x:Name="RemoteNameBox"
-                                 Style="{StaticResource InputTextBoxStyle}"
-                                 Margin="0,0,0,8"
-                                 TextChanged="OnSettingsFieldChanged" />
-
-                        <TextBlock Text="Cloud World Name" Foreground="{StaticResource TextMutedBrush}" FontSize="11" Margin="0,0,0,4" />
-                        <TextBox x:Name="CloudWorldNameBox"
-                                 Style="{StaticResource InputTextBoxStyle}"
-                                 Margin="0,0,0,12"
-                                 TextChanged="OnSettingsFieldChanged" />
-
-                        <StackPanel Orientation="Horizontal">
-                            <Button x:Name="ConnectCloudButton"
-                                    Content="Connect OneDrive"
-                                    Style="{StaticResource DiamondButtonStyle}"
-                                    Margin="0,0,8,0"
-                                    Click="OnConnectCloudClick" />
-                            <Button x:Name="CheckCloudButton"
-                                    Content="Check"
-                                    Style="{StaticResource SecondaryButtonStyle}"
-                                    Click="OnCheckCloudClick" />
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
-
-                <!-- 2. World Selection Card -->
-                <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
-                    <StackPanel>
-                        <TextBlock Text="2. Minecraft Bedrock World"
-                                   Foreground="{StaticResource TextPrimaryBrush}"
-                                   FontSize="14"
-                                   FontWeight="Bold" />
-                        <TextBlock Text="Select a detected Bedrock world or browse a folder."
-                                   Foreground="{StaticResource TextMutedBrush}"
-                                   FontSize="12"
-                                   Margin="0,3,0,10" />
-
-                        <ComboBox x:Name="WorldsComboBox"
-                                  Margin="0,0,0,8"
-                                  Padding="8,6"
-                                  SelectionChanged="OnWorldSelectionChanged" />
-
-                        <TextBlock x:Name="WorldPathText"
-                                   Text="World folder: Detecting..."
-                                   Foreground="{StaticResource TextMutedBrush}"
-                                   FontSize="11"
-                                   TextWrapping="Wrap"
-                                   Margin="0,0,0,10" />
-
-                        <CheckBox x:Name="CreateBackupCheckBox"
-                                  Content="Create timestamped local backup before Publish/Import"
-                                  Foreground="{StaticResource TextMutedBrush}"
-                                  FontSize="12"
-                                  Margin="0,0,0,10"
-                                  Checked="OnSettingsFieldChanged"
-                                  Unchecked="OnSettingsFieldChanged" />
-
-                        <StackPanel Orientation="Horizontal">
-                            <Button x:Name="RefreshWorldsButton"
-                                    Content="Auto-Detect Worlds"
-                                    Style="{StaticResource SecondaryButtonStyle}"
-                                    Margin="0,0,8,0"
-                                    Click="OnAutoDetectWorldClick" />
-                            <Button x:Name="BrowseWorldButton"
-                                    Content="Browse Folder..."
-                                    Style="{StaticResource SecondaryButtonStyle}"
-                                    Click="OnBrowseWorldClick" />
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
-            </Grid>
-
-            <!-- 3. Sync Actions Card -->
-            <Border Style="{StaticResource CardBorderStyle}">
-                <StackPanel>
-                    <DockPanel Margin="0,0,0,10">
-                        <TextBlock DockPanel.Dock="Right"
-                                   Text="Close Minecraft before syncing"
-                                   Foreground="{StaticResource AmberBrush}"
                                    FontSize="12"
                                    FontWeight="SemiBold"
-                                   VerticalAlignment="Center" />
-                        <TextBlock Text="3. World Actions"
-                                   Foreground="{StaticResource TextPrimaryBrush}"
-                                   FontSize="14"
-                                   FontWeight="Bold" />
-                    </DockPanel>
-                    <Grid>
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Navigation Buttons -->
+                <StackPanel VerticalAlignment="Top">
+                    <Button x:Name="NavSyncButton"
+                            Content="Sync &amp; Backups"
+                            Style="{StaticResource SidebarActiveButtonStyle}"
+                            Click="OnNavSyncClick" />
+                    <Button x:Name="NavSettingsButton"
+                            Content="Settings"
+                            Style="{StaticResource SidebarButtonStyle}"
+                            Click="OnNavSettingsClick" />
+                    <Button x:Name="NavHelpButton"
+                            Content="Help &amp; Guide"
+                            Style="{StaticResource SidebarButtonStyle}"
+                            Click="OnNavHelpClick" />
+                    <Button x:Name="NavContactButton"
+                            Content="Contact &amp; GitHub"
+                            Style="{StaticResource SidebarButtonStyle}"
+                            Click="OnNavContactClick" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- RIGHT CONTENT AREA -->
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+            <Grid Margin="24,20">
+                <!-- PAGE 0: SYNC & BACKUPS -->
+                <StackPanel x:Name="PageSync" Visibility="Visible">
+                    <TextBlock x:Name="PageSyncTitleText"
+                               Text="World Sync &amp; Backups"
+                               Foreground="{StaticResource TextPrimaryBrush}"
+                               FontSize="22"
+                               FontWeight="Bold" />
+                    <TextBlock x:Name="PageSyncSubtitleText"
+                               Text="Export your world to the cloud, import updates, or create a safe local backup."
+                               Foreground="{StaticResource TextMutedBrush}"
+                               FontSize="13"
+                               Margin="0,3,0,14" />
+
+                    <!-- 3-Tile Status Strip -->
+                    <Grid Margin="0,0,0,12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="10" />
@@ -254,62 +145,362 @@
                             <ColumnDefinition Width="10" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <Button x:Name="BackupButton"
-                                Grid.Column="0"
-                                Content="Local Backup"
-                                Style="{StaticResource SecondaryButtonStyle}"
-                                Click="OnBackupClick" />
-                        <Button x:Name="PublishButton"
-                                Grid.Column="2"
-                                Content="Publish to Cloud"
-                                Style="{StaticResource EmeraldButtonStyle}"
-                                Click="OnPublishClick" />
-                        <Button x:Name="ImportButton"
-                                Grid.Column="4"
-                                Content="Import from Cloud"
-                                Style="{StaticResource DiamondButtonStyle}"
-                                Click="OnImportClick" />
-                    </Grid>
-                    <ProgressBar x:Name="OperationProgressBar"
-                                 Height="4"
-                                 Margin="0,10,0,0"
-                                 IsIndeterminate="True"
-                                 Visibility="Collapsed"
-                                 Foreground="{StaticResource EmeraldBrush}"
-                                 Background="{StaticResource SurfaceInsetBrush}"
-                                 BorderThickness="0" />
-                </StackPanel>
-            </Border>
 
-            <!-- 4. Activity Log Card -->
-            <Border Style="{StaticResource CardBorderStyle}" Margin="0">
-                <StackPanel>
-                    <DockPanel Margin="0,0,0,8">
-                        <Button DockPanel.Dock="Right"
-                                Content="Clear Log"
-                                Style="{StaticResource SecondaryButtonStyle}"
-                                Padding="10,4"
-                                FontSize="11"
-                                Click="OnClearLogClick" />
-                        <TextBlock Text="Activity Log"
-                                   Foreground="{StaticResource TextPrimaryBrush}"
-                                   FontSize="14"
-                                   FontWeight="Bold"
-                                   VerticalAlignment="Center" />
-                    </DockPanel>
-                    <TextBox x:Name="ActivityLogBox"
-                             IsReadOnly="True"
-                             TextWrapping="Wrap"
-                             VerticalScrollBarVisibility="Auto"
-                             Height="150"
-                             Background="{StaticResource SurfaceInsetBrush}"
-                             Foreground="{StaticResource TextMutedBrush}"
-                             BorderBrush="{StaticResource BorderDarkBrush}"
-                             FontFamily="Consolas"
-                             FontSize="12"
-                             Padding="10" />
+                        <Border Grid.Column="0" Style="{StaticResource StatTileStyle}">
+                            <StackPanel>
+                                <TextBlock x:Name="TileCloudTargetLabel" Text="CLOUD TARGET" Foreground="{StaticResource TextMutedBrush}" FontSize="10" FontWeight="Bold" />
+                                <TextBlock x:Name="SummaryRemoteText" Text="onedrive:MinecraftSync/MyWorld" Foreground="{StaticResource TextPrimaryBrush}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,3,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="2" Style="{StaticResource StatTileStyle}">
+                            <StackPanel>
+                                <TextBlock x:Name="TileActiveWorldLabel" Text="ACTIVE WORLD" Foreground="{StaticResource TextMutedBrush}" FontSize="10" FontWeight="Bold" />
+                                <TextBlock x:Name="SummaryWorldText" Text="Detecting..." Foreground="{StaticResource EmeraldBrush}" FontSize="12" FontWeight="Bold" TextTrimming="CharacterEllipsis" Margin="0,3,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="4" Style="{StaticResource StatTileStyle}">
+                            <StackPanel>
+                                <TextBlock x:Name="TileRecoveryPolicyLabel" Text="RECOVERY POLICY" Foreground="{StaticResource TextMutedBrush}" FontSize="10" FontWeight="Bold" />
+                                <TextBlock x:Name="SummaryBackupText" Text="ImportRecovery + Keep 3 Backups" Foreground="{StaticResource TextPrimaryBrush}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,3,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- Quick World Selector -->
+                    <Border Style="{StaticResource CardBorderStyle}">
+                        <StackPanel>
+                            <TextBlock x:Name="WorldQuickSelectTitleText"
+                                       Text="Selected Minecraft World"
+                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                       FontSize="14"
+                                       FontWeight="Bold"
+                                       Margin="0,0,0,8" />
+                            <ComboBox x:Name="WorldsComboBox"
+                                      Padding="9,7"
+                                      FontSize="13"
+                                      SelectionChanged="OnWorldSelectionChanged" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- World Actions Card -->
+                    <Border Style="{StaticResource CardBorderStyle}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,10">
+                                <TextBlock x:Name="CloseMinecraftWarnText"
+                                           DockPanel.Dock="Right"
+                                           Text="Close Minecraft before syncing"
+                                           Foreground="{StaticResource AmberBrush}"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Center" />
+                                <TextBlock x:Name="ActionsTitleText"
+                                           Text="World Actions"
+                                           Foreground="{StaticResource TextPrimaryBrush}"
+                                           FontSize="14"
+                                           FontWeight="Bold" />
+                            </DockPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="BackupButton"
+                                        Grid.Column="0"
+                                        Content="Local Backup"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Click="OnBackupClick" />
+                                <Button x:Name="PublishButton"
+                                        Grid.Column="2"
+                                        Content="Publish to Cloud"
+                                        Style="{StaticResource EmeraldButtonStyle}"
+                                        Click="OnPublishClick" />
+                                <Button x:Name="ImportButton"
+                                        Grid.Column="4"
+                                        Content="Import from Cloud"
+                                        Style="{StaticResource DiamondButtonStyle}"
+                                        Click="OnImportClick" />
+                            </Grid>
+                            <ProgressBar x:Name="OperationProgressBar"
+                                         Height="4"
+                                         Margin="0,12,0,0"
+                                         IsIndeterminate="True"
+                                         Visibility="Collapsed"
+                                         Foreground="{StaticResource EmeraldBrush}"
+                                         Background="{StaticResource SurfaceInsetBrush}"
+                                         BorderThickness="0" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Activity Log Card -->
+                    <Border Style="{StaticResource CardBorderStyle}" Margin="0">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,8">
+                                <Button x:Name="ClearLogButton"
+                                        DockPanel.Dock="Right"
+                                        Content="Clear Log"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Padding="10,4"
+                                        FontSize="11"
+                                        Click="OnClearLogClick" />
+                                <TextBlock x:Name="LogTitleText"
+                                           Text="Activity Log"
+                                           Foreground="{StaticResource TextPrimaryBrush}"
+                                           FontSize="14"
+                                           FontWeight="Bold"
+                                           VerticalAlignment="Center" />
+                            </DockPanel>
+                            <TextBox x:Name="ActivityLogBox"
+                                     IsReadOnly="True"
+                                     TextWrapping="Wrap"
+                                     VerticalScrollBarVisibility="Auto"
+                                     Height="195"
+                                     Background="{StaticResource SurfaceInsetBrush}"
+                                     Foreground="{StaticResource TextMutedBrush}"
+                                     BorderBrush="{StaticResource BorderDarkBrush}"
+                                     FontFamily="Consolas"
+                                     FontSize="12"
+                                     Padding="10" />
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
-            </Border>
-        </StackPanel>
-    </ScrollViewer>
+
+                <!-- PAGE 1: SETTINGS -->
+                <StackPanel x:Name="PageSettings" Visibility="Collapsed">
+                    <TextBlock x:Name="PageSettingsTitleText"
+                               Text="Application Settings"
+                               Foreground="{StaticResource TextPrimaryBrush}"
+                               FontSize="22"
+                               FontWeight="Bold" />
+                    <TextBlock x:Name="PageSettingsSubtitleText"
+                               Text="Configure language, cloud connection, Minecraft world folder, and backup retention."
+                               Foreground="{StaticResource TextMutedBrush}"
+                               FontSize="13"
+                               Margin="0,3,0,14" />
+
+                    <!-- Language Card -->
+                    <Border Style="{StaticResource CardBorderStyle}">
+                        <StackPanel>
+                            <TextBlock x:Name="LangCardTitleText"
+                                       Text="Language"
+                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                       FontSize="14"
+                                       FontWeight="Bold"
+                                       Margin="0,0,0,8" />
+                            <TextBlock x:Name="LangLabelText"
+                                       Text="Interface Language"
+                                       Foreground="{StaticResource TextMutedBrush}"
+                                       FontSize="11"
+                                       Margin="0,0,0,4" />
+                            <ComboBox x:Name="LanguageComboBox"
+                                      Width="240"
+                                      HorizontalAlignment="Left"
+                                      Padding="8,6"
+                                      SelectionChanged="OnLanguageSelectionChanged" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Cloud Provider Card -->
+                    <Border Style="{StaticResource CardBorderStyle}">
+                        <StackPanel>
+                            <TextBlock x:Name="CloudCardTitleText"
+                                       Text="Cloud Provider (rclone)"
+                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                       FontSize="14"
+                                       FontWeight="Bold" />
+                            <TextBlock x:Name="CloudCardDescText"
+                                       Text="Connects to OneDrive without leaving the app."
+                                       Foreground="{StaticResource TextMutedBrush}"
+                                       FontSize="12"
+                                       Margin="0,3,0,10" />
+
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="180" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock x:Name="RemoteLabelText" Text="rclone Remote" Foreground="{StaticResource TextMutedBrush}" FontSize="11" Margin="0,0,0,4" />
+                                    <TextBox x:Name="RemoteNameBox" Style="{StaticResource InputTextBoxStyle}" TextChanged="OnSettingsFieldChanged" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock x:Name="CloudWorldNameLabelText" Text="Cloud World Name" Foreground="{StaticResource TextMutedBrush}" FontSize="11" Margin="0,0,0,4" />
+                                    <TextBox x:Name="CloudWorldNameBox" Style="{StaticResource InputTextBoxStyle}" TextChanged="OnSettingsFieldChanged" />
+                                </StackPanel>
+                            </Grid>
+
+                            <StackPanel Orientation="Horizontal">
+                                <Button x:Name="ConnectCloudButton"
+                                        Content="Connect OneDrive"
+                                        Style="{StaticResource DiamondButtonStyle}"
+                                        Margin="0,0,8,0"
+                                        Click="OnConnectCloudClick" />
+                                <Button x:Name="CheckCloudButton"
+                                        Content="Check"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Click="OnCheckCloudClick" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- World & Backups Card -->
+                    <Border Style="{StaticResource CardBorderStyle}" Margin="0">
+                        <StackPanel>
+                            <TextBlock x:Name="WorldCardTitleText"
+                                       Text="World &amp; Backups"
+                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                       FontSize="14"
+                                       FontWeight="Bold" />
+                            <TextBlock x:Name="WorldCardDescText"
+                                       Text="Select a detected Bedrock world or choose folders manually."
+                                       Foreground="{StaticResource TextMutedBrush}"
+                                       FontSize="12"
+                                       Margin="0,3,0,10" />
+
+                            <TextBlock x:Name="WorldPathText"
+                                       Text="World folder: Detecting..."
+                                       Foreground="{StaticResource TextMutedBrush}"
+                                       FontSize="11"
+                                       TextWrapping="Wrap"
+                                       Margin="0,0,0,8" />
+
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                <Button x:Name="RefreshWorldsButton"
+                                        Content="Auto-Detect Worlds"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Margin="0,0,8,0"
+                                        Click="OnAutoDetectWorldClick" />
+                                <Button x:Name="BrowseWorldButton"
+                                        Content="Browse World..."
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Click="OnBrowseWorldClick" />
+                            </StackPanel>
+
+                            <TextBlock x:Name="BackupsFolderLabelText" Text="Backups &amp; ImportRecovery Folder" Foreground="{StaticResource TextMutedBrush}" FontSize="11" Margin="0,0,0,4" />
+                            <DockPanel Margin="0,0,0,10">
+                                <Button x:Name="BrowseBackupsButton"
+                                        DockPanel.Dock="Right"
+                                        Content="Browse Backups..."
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Margin="8,0,0,0"
+                                        Click="OnBrowseBackupsClick" />
+                                <TextBox x:Name="BackupsFolderBox"
+                                         IsReadOnly="True"
+                                         Style="{StaticResource InputTextBoxStyle}" />
+                            </DockPanel>
+
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock x:Name="KeepBackupsLabelText"
+                                               Text="Local Backups to Keep"
+                                               Foreground="{StaticResource TextMutedBrush}"
+                                               FontSize="12"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,8,0" />
+                                    <ComboBox x:Name="KeepBackupsComboBox"
+                                              Width="65"
+                                              Padding="6,4"
+                                              SelectionChanged="OnKeepBackupsChanged" />
+                                </StackPanel>
+                                <CheckBox x:Name="CreateBackupCheckBox"
+                                          Content="Create timestamped local backup before Publish/Import"
+                                          Foreground="{StaticResource TextMutedBrush}"
+                                          FontSize="12"
+                                          VerticalAlignment="Center"
+                                          Checked="OnSettingsFieldChanged"
+                                          Unchecked="OnSettingsFieldChanged" />
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- PAGE 2: HELP & GUIDE -->
+                <StackPanel x:Name="PageHelp" Visibility="Collapsed">
+                    <TextBlock x:Name="PageHelpTitleText"
+                               Text="Help &amp; How WMSync Works"
+                               Foreground="{StaticResource TextPrimaryBrush}"
+                               FontSize="22"
+                               FontWeight="Bold" />
+                    <TextBlock x:Name="PageHelpSubtitleText"
+                               Text="Understand each action, integrity verification, and how your backups are stored."
+                               Foreground="{StaticResource TextMutedBrush}"
+                               FontSize="13"
+                               Margin="0,3,0,14" />
+
+                    <Border Style="{StaticResource CardBorderStyle}">
+                        <StackPanel>
+                            <TextBlock x:Name="HelpActionsTitleText" Text="What Each Action Does" Foreground="{StaticResource EmeraldBrush}" FontSize="14" FontWeight="Bold" Margin="0,0,0,8" />
+                            <TextBlock x:Name="HelpActionsBodyText" Foreground="{StaticResource TextPrimaryBrush}" FontSize="13" TextWrapping="Wrap" LineHeight="21" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardBorderStyle}">
+                        <StackPanel>
+                            <TextBlock x:Name="HelpRecoveryTitleText" Text="Safety &amp; Recovery Layers" Foreground="{StaticResource DiamondBrush}" FontSize="14" FontWeight="Bold" Margin="0,0,0,8" />
+                            <TextBlock x:Name="HelpRecoveryBodyText" Foreground="{StaticResource TextPrimaryBrush}" FontSize="13" TextWrapping="Wrap" LineHeight="21" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardBorderStyle}" Margin="0">
+                        <StackPanel>
+                            <TextBlock x:Name="HelpFoldersTitleText" Text="Local &amp; Cloud Folders" Foreground="{StaticResource AmberBrush}" FontSize="14" FontWeight="Bold" Margin="0,0,0,8" />
+                            <TextBlock x:Name="HelpFoldersBodyText" Foreground="{StaticResource TextPrimaryBrush}" FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" LineHeight="20" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- PAGE 3: CONTACT & GITHUB -->
+                <StackPanel x:Name="PageContact" Visibility="Collapsed">
+                    <TextBlock x:Name="PageContactTitleText"
+                               Text="Contact &amp; GitHub"
+                               Foreground="{StaticResource TextPrimaryBrush}"
+                               FontSize="22"
+                               FontWeight="Bold" />
+                    <TextBlock x:Name="PageContactSubtitleText"
+                               Text="Source code, releases, and issue tracking for Windroid Minecraft Sync."
+                               Foreground="{StaticResource TextMutedBrush}"
+                               FontSize="13"
+                               Margin="0,3,0,14" />
+
+                    <Border Style="{StaticResource CardBorderStyle}" Margin="0">
+                        <StackPanel>
+                            <TextBlock x:Name="ContactRepoTitleText"
+                                       Text="Windroid Minecraft Sync (WMSync)"
+                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                       FontSize="16"
+                                       FontWeight="Bold" />
+                            <TextBlock x:Name="ContactRepoDescText"
+                                       Foreground="{StaticResource TextMutedBrush}"
+                                       FontSize="13"
+                                       TextWrapping="Wrap"
+                                       LineHeight="20"
+                                       Margin="0,6,0,14" />
+
+                            <StackPanel Orientation="Horizontal">
+                                <Button x:Name="OpenRepoButton"
+                                        Content="Open GitHub Repository"
+                                        Style="{StaticResource EmeraldButtonStyle}"
+                                        Margin="0,0,10,0"
+                                        Click="OnOpenRepoClick" />
+                                <Button x:Name="OpenReleasesButton"
+                                        Content="View Releases"
+                                        Style="{StaticResource DiamondButtonStyle}"
+                                        Margin="0,0,10,0"
+                                        Click="OnOpenReleasesClick" />
+                                <Button x:Name="OpenIssuesButton"
+                                        Content="Report an Issue"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Click="OnOpenIssuesClick" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
 </Window>

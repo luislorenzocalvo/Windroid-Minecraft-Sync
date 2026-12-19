@@ -15,4 +15,5 @@ public sealed class AppSettings
         "MinecraftBackups");
     public int KeepLocalBackups { get; set; } = 3;
     public bool CreateLocalBackup { get; set; } = true;
+    public string Language { get; set; } = "auto";
 }

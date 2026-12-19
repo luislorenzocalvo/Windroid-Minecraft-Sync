@@ -9,6 +9,27 @@ public sealed record DiscoveredWorld(string DisplayName, string FolderName, stri
 /// </summary>
 public sealed class WorldDiscoveryService
 {
+    public static string GetWorldDisplayName(string worldPath)
+    {
+        if (string.IsNullOrWhiteSpace(worldPath))
+        {
+            return string.Empty;
+        }
+
+        var folderName = Path.GetFileName(worldPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        var levelNameFile = Path.Combine(worldPath, "levelname.txt");
+        if (File.Exists(levelNameFile))
+        {
+            var raw = File.ReadAllText(levelNameFile).Trim();
+            if (!string.IsNullOrWhiteSpace(raw))
+            {
+                return raw;
+            }
+        }
+
+        return folderName;
+    }
+
     public IReadOnlyList<DiscoveredWorld> DiscoverWorlds()
     {
         var results = new List<DiscoveredWorld>();
@@ -57,16 +78,7 @@ public sealed class WorldDiscoveryService
             }
 
             var folderName = Path.GetFileName(dir);
-            var levelNameFile = Path.Combine(dir, "levelname.txt");
-            var displayName = File.Exists(levelNameFile)
-                ? File.ReadAllText(levelNameFile).Trim()
-                : folderName;
-
-            if (string.IsNullOrWhiteSpace(displayName))
-            {
-                displayName = folderName;
-            }
-
+            var displayName = GetWorldDisplayName(dir);
             results.Add(new DiscoveredWorld(displayName, folderName, dir));
         }
     }
