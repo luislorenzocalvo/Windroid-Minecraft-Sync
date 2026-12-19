@@ -2,7 +2,7 @@ using System.IO;
 
 namespace WMSync.Windows.Services;
 
-public sealed record DiscoveredWorld(string DisplayName, string FolderName, string FolderPath);
+public sealed record DiscoveredWorld(string DisplayName, string FolderName, string FolderPath, string? IconPath);
 
 /// <summary>
 /// Discovers Minecraft Bedrock worlds from standard Windows GDK and UWP locations.
@@ -28,6 +28,17 @@ public sealed class WorldDiscoveryService
         }
 
         return folderName;
+    }
+
+    public static string? GetWorldIconPath(string worldPath)
+    {
+        if (string.IsNullOrWhiteSpace(worldPath))
+        {
+            return null;
+        }
+
+        var iconPath = Path.Combine(worldPath, "world_icon.jpeg");
+        return File.Exists(iconPath) ? iconPath : null;
     }
 
     public IReadOnlyList<DiscoveredWorld> DiscoverWorlds()
@@ -79,7 +90,8 @@ public sealed class WorldDiscoveryService
 
             var folderName = Path.GetFileName(dir);
             var displayName = GetWorldDisplayName(dir);
-            results.Add(new DiscoveredWorld(displayName, folderName, dir));
+            var iconPath = GetWorldIconPath(dir);
+            results.Add(new DiscoveredWorld(displayName, folderName, dir, iconPath));
         }
     }
 }

@@ -232,6 +232,22 @@ public sealed class WorldSyncService
                 await cloud.MoveRemoteFileAsync($"{remoteIncoming}/{mcworldName}", $"{remoteProcessed}/{baseArchived}", cancellationToken);
                 await cloud.MoveRemoteFileAsync($"{remoteIncoming}/{manifestName}", $"{remoteProcessed}/{baseArchived}.manifest.json", cancellationToken);
                 await cloud.MoveRemoteFileAsync($"{remoteIncoming}/{readyName}", $"{remoteProcessed}/{baseArchived}.READY", cancellationToken);
+
+                // Keep only the latest 1 processed package (3 files) in incoming/processed.
+                var keepSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    baseArchived,
+                    $"{baseArchived}.manifest.json",
+                    $"{baseArchived}.READY"
+                };
+                var existingProcessed = await cloud.ListRemoteFilesAsync(remoteProcessed, cancellationToken);
+                foreach (var oldEntry in existingProcessed)
+                {
+                    if (!keepSet.Contains(oldEntry.Name))
+                    {
+                        await cloud.DeleteRemoteFileAsync($"{remoteProcessed}/{oldEntry.Name}", cancellationToken);
+                    }
+                }
             }
             catch (Exception ex)
             {

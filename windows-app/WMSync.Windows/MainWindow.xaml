@@ -168,7 +168,7 @@
                         </Border>
                     </Grid>
 
-                    <!-- Quick World Selector -->
+                    <!-- Quick World Selector with world_icon.jpeg thumbnail -->
                     <Border Style="{StaticResource CardBorderStyle}">
                         <StackPanel>
                             <TextBlock x:Name="WorldQuickSelectTitleText"
@@ -178,9 +178,83 @@
                                        FontWeight="Bold"
                                        Margin="0,0,0,8" />
                             <ComboBox x:Name="WorldsComboBox"
-                                      Padding="9,7"
-                                      FontSize="13"
-                                      SelectionChanged="OnWorldSelectionChanged" />
+                                      MinHeight="58"
+                                      Padding="8,6"
+                                      FontSize="14"
+                                      Background="{StaticResource SurfaceInsetBrush}"
+                                      Foreground="{StaticResource TextPrimaryBrush}"
+                                      BorderBrush="{StaticResource BorderDarkBrush}"
+                                      SelectionChanged="OnWorldSelectionChanged">
+                                <ComboBox.ItemContainerStyle>
+                                    <Style TargetType="ComboBoxItem">
+                                        <Setter Property="Background" Value="{StaticResource CardDarkBrush}" />
+                                        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                                        <Setter Property="Padding" Value="8,6" />
+                                    </Style>
+                                </ComboBox.ItemContainerStyle>
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Height="44">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="74" />
+                                                <ColumnDefinition Width="12" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <Border Grid.Column="0"
+                                                    Width="74"
+                                                    Height="42"
+                                                    CornerRadius="6"
+                                                    BorderBrush="{StaticResource BorderDarkBrush}"
+                                                    BorderThickness="1"
+                                                    Background="{StaticResource SurfaceInsetBrush}"
+                                                    ClipToBounds="True">
+                                                <Grid>
+                                                    <Image Source="{Binding Thumbnail}" Stretch="UniformToFill">
+                                                        <Image.Style>
+                                                            <Style TargetType="Image">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding HasThumbnail}" Value="False">
+                                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Image.Style>
+                                                    </Image>
+                                                    <!-- Fallback Grass Block icon when world_icon.jpeg is missing -->
+                                                    <Grid>
+                                                        <Grid.Style>
+                                                            <Style TargetType="Grid">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding HasThumbnail}" Value="False">
+                                                                        <Setter Property="Visibility" Value="Visible" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Grid.Style>
+                                                        <Grid.RowDefinitions>
+                                                            <RowDefinition Height="*" />
+                                                            <RowDefinition Height="2*" />
+                                                        </Grid.RowDefinitions>
+                                                        <Rectangle Grid.Row="0" Fill="#22C55E" />
+                                                        <Rectangle Grid.Row="1" Fill="#78350F" />
+                                                    </Grid>
+                                                </Grid>
+                                            </Border>
+
+                                            <TextBlock Grid.Column="2"
+                                                       Text="{Binding DisplayName}"
+                                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                                       FontSize="14"
+                                                       FontWeight="SemiBold"
+                                                       VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
                         </StackPanel>
                     </Border>
 

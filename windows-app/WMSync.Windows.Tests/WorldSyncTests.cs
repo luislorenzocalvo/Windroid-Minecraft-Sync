@@ -253,6 +253,9 @@ public sealed class WorldSyncTests : IDisposable
         Assert.Equal("WORLD_V3", File.ReadAllText(Path.Combine(_worldDir, "level.dat")));
         Assert.Equal("WORLD_V2", File.ReadAllText(Path.Combine(_recoveryDir, "level.dat")));
         Assert.Empty(Directory.GetDirectories(Path.GetDirectoryName(_recoveryDir)!, ".previous_ImportRecovery_*"));
+        var processedFiles = Directory.GetFiles(_cloud.Resolve("MinecraftSync/MyWorld/incoming/processed"));
+        Assert.Equal(3, processedFiles.Length);
+        Assert.All(processedFiles, f => Assert.StartsWith("import2_", Path.GetFileName(f)));
     }
 
     [Fact]

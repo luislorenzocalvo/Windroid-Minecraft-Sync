@@ -179,6 +179,16 @@ public sealed class RcloneCloudStorageProvider : ICloudStorageProvider
         }
     }
 
+    public async Task DeleteRemoteFileAsync(string remotePath, CancellationToken cancellationToken = default)
+    {
+        var exe = RequireRcloneExecutable();
+        var result = await RunRcloneAsync(exe, ["deletefile", BuildRemotePath(remotePath)], cancellationToken);
+        if (result.ExitCode != 0)
+        {
+            throw new InvalidOperationException($"rclone deletefile failed: {result.StdErr}");
+        }
+    }
+
     public async Task VerifyRemoteMatchesLocalAsync(string localPath, string remotePath, CancellationToken cancellationToken = default)
     {
         var exe = RequireRcloneExecutable();

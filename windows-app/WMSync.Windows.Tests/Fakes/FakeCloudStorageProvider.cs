@@ -82,6 +82,16 @@ public sealed class FakeCloudStorageProvider : ICloudStorageProvider
         return Task.CompletedTask;
     }
 
+    public Task DeleteRemoteFileAsync(string remotePath, CancellationToken cancellationToken = default)
+    {
+        var target = Resolve(remotePath);
+        if (File.Exists(target))
+        {
+            File.Delete(target);
+        }
+        return Task.CompletedTask;
+    }
+
     public Task VerifyRemoteMatchesLocalAsync(string localPath, string remotePath, CancellationToken cancellationToken = default)
     {
         var srcSize = new FileInfo(localPath).Length;

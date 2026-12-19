@@ -18,6 +18,7 @@ public interface ICloudStorageProvider
     Task UploadFileAsync(string localPath, string remotePath, CancellationToken cancellationToken = default);
     Task DownloadFileAsync(string remotePath, string localPath, CancellationToken cancellationToken = default);
     Task MoveRemoteFileAsync(string sourceRemotePath, string targetRemotePath, CancellationToken cancellationToken = default);
+    Task DeleteRemoteFileAsync(string remotePath, CancellationToken cancellationToken = default);
     Task VerifyRemoteMatchesLocalAsync(string localPath, string remotePath, CancellationToken cancellationToken = default);
 }
 

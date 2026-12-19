@@ -1,12 +1,16 @@
 using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 using WMSync.Windows.Models;
 using WMSync.Windows.Services;
 
 namespace WMSync.Windows;
+
+public sealed record WorldListItem(string DisplayName, string FolderPath, ImageSource? Thumbnail, bool HasThumbnail);
 
 public partial class MainWindow : Window
 {
@@ -181,11 +185,8 @@ public partial class MainWindow : Window
 
             foreach (var w in worlds)
             {
-                WorldsComboBox.Items.Add(new ComboBoxItem
-                {
-                    Content = w.DisplayName,
-                    Tag = w.FolderPath
-                });
+                var thumb = LoadWorldThumbnail(w.IconPath);
+                WorldsComboBox.Items.Add(new WorldListItem(w.DisplayName, w.FolderPath, thumb, thumb is not null));
             }
 
             if (!string.IsNullOrWhiteSpace(_settings.SelectedWorldPath))
@@ -202,11 +203,12 @@ public partial class MainWindow : Window
                 }
 
                 var customDisplay = WorldDiscoveryService.GetWorldDisplayName(_settings.SelectedWorldPath);
-                WorldsComboBox.Items.Add(new ComboBoxItem
-                {
-                    Content = string.IsNullOrWhiteSpace(customDisplay) ? _loc.Get("ActiveWorldCustom") : customDisplay,
-                    Tag = _settings.SelectedWorldPath
-                });
+                var customThumb = LoadWorldThumbnail(WorldDiscoveryService.GetWorldIconPath(_settings.SelectedWorldPath));
+                WorldsComboBox.Items.Add(new WorldListItem(
+                    string.IsNullOrWhiteSpace(customDisplay) ? _loc.Get("ActiveWorldCustom") : customDisplay,
+                    _settings.SelectedWorldPath,
+                    customThumb,
+                    customThumb is not null));
                 WorldsComboBox.SelectedIndex = WorldsComboBox.Items.Count - 1;
                 WorldPathText.Text = _settings.SelectedWorldPath;
                 return;
@@ -311,13 +313,40 @@ public partial class MainWindow : Window
         }
     }
 
+    private static ImageSource? LoadWorldThumbnail(string? iconPath)
+    {
+        if (string.IsNullOrWhiteSpace(iconPath) || !File.Exists(iconPath))
+        {
+            return null;
+        }
+
+        try
+        {
+            // Load via MemoryStream so WPF never locks world_icon.jpeg on disk during Import.
+            var bytes = File.ReadAllBytes(iconPath);
+            using var ms = new MemoryStream(bytes);
+            var bmp = new BitmapImage();
+            bmp.BeginInit();
+            bmp.CacheOption = BitmapCacheOption.OnLoad;
+            bmp.DecodePixelWidth = 148;
+            bmp.StreamSource = ms;
+            bmp.EndInit();
+            bmp.Freeze();
+            return bmp;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     private void OnWorldSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_isInitializing) return;
-        if (WorldsComboBox.SelectedItem is ComboBoxItem item && item.Tag is string path)
+        if (WorldsComboBox.SelectedItem is WorldListItem item)
         {
-            _settings.SelectedWorldPath = path;
-            WorldPathText.Text = path;
+            _settings.SelectedWorldPath = item.FolderPath;
+            WorldPathText.Text = item.FolderPath;
             _settingsService.Save(_settings);
             UpdateSummaryTiles();
         }
