@@ -36,6 +36,7 @@ public partial class MainWindow : Window
 
         AppendLog("[WMSync] Windows v1 initialized.");
         DetectWorlds();
+        UpdateSummaryTiles();
         _ = RefreshCloudStatusAsync();
     }
 
@@ -106,13 +107,15 @@ public partial class MainWindow : Window
         var connected = await _cloudProvider.IsConnectedAsync();
         if (connected)
         {
+            CloudStatusDot.Fill = (Brush)FindResource("EmeraldBrush");
             CloudBadgeText.Text = $"Connected ({_settings.RemoteName}:)";
-            CloudBadgeText.Foreground = (Brush)FindResource("AccentGreenBrush");
+            CloudBadgeText.Foreground = (Brush)FindResource("EmeraldBrush");
             AppendLog($"[Cloud] Connected via {_cloudProvider.DisplayName}.");
         }
         else
         {
             var hasRclone = RcloneCloudStorageProvider.ResolveRcloneExecutable() is not null;
+            CloudStatusDot.Fill = (Brush)FindResource("AmberBrush");
             CloudBadgeText.Text = hasRclone ? "Not connected" : "rclone.exe missing";
             CloudBadgeText.Foreground = (Brush)FindResource("TextMutedBrush");
             AppendLog(hasRclone
@@ -130,8 +133,9 @@ public partial class MainWindow : Window
             var ok = await _cloudProvider.ConnectAsync();
             if (ok)
             {
+                CloudStatusDot.Fill = (Brush)FindResource("EmeraldBrush");
                 CloudBadgeText.Text = $"Connected ({_settings.RemoteName}:)";
-                CloudBadgeText.Foreground = (Brush)FindResource("AccentGreenBrush");
+                CloudBadgeText.Foreground = (Brush)FindResource("EmeraldBrush");
                 AppendLog("[Cloud] OneDrive connected and verified.");
             }
             else
@@ -175,6 +179,7 @@ public partial class MainWindow : Window
             _settings.SelectedWorldPath = path;
             WorldPathText.Text = $"World folder: {path}";
             _settingsService.Save(_settings);
+            UpdateSummaryTiles();
         }
     }
 
@@ -186,6 +191,27 @@ public partial class MainWindow : Window
         _settings.CreateLocalBackup = CreateBackupCheckBox.IsChecked ?? true;
         _cloudProvider.SetRemoteName(_settings.RemoteName);
         _settingsService.Save(_settings);
+        UpdateSummaryTiles();
+    }
+
+    private void UpdateSummaryTiles()
+    {
+        var remote = string.IsNullOrWhiteSpace(_settings.RemoteName) ? "onedrive" : _settings.RemoteName;
+        var cloudWorld = string.IsNullOrWhiteSpace(_settings.CloudWorldName) ? "(unset)" : _settings.CloudWorldName;
+        SummaryRemoteText.Text = $"{remote}:MinecraftSync/{cloudWorld}";
+
+        SummaryWorldText.Text = string.IsNullOrWhiteSpace(_settings.SelectedWorldPath)
+            ? "None selected"
+            : System.IO.Path.GetFileName(_settings.SelectedWorldPath);
+
+        SummaryBackupText.Text = _settings.CreateLocalBackup
+            ? $"ImportRecovery + Keep {_settings.KeepLocalBackups} Backups"
+            : "ImportRecovery Only";
+    }
+
+    private void OnClearLogClick(object sender, RoutedEventArgs e)
+    {
+        ActivityLogBox.Clear();
     }
 
     private async void OnBackupClick(object sender, RoutedEventArgs e)
