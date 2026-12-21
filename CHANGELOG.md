@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.4.0] - 2026-12-22
+
+### Added
+- **Windows Desktop App Prototype (`windows-app/WMSync.Windows`):** Added a native C# / .NET 8 WPF client featuring a Minecraft-inspired dark theme, 5-tab sidebar navigation (`Sync & Backups`, `Settings`, `Activity Log`, `Help & Guide`, `Contact & GitHub`), guided OneDrive OAuth setup via `rclone`, and operation cancellation (killing active `rclone.exe` processes on cancel).
+- **Visual World Discovery:** Automatically discovers GDK and UWP Bedrock worlds, displaying real world names (`levelname.txt`) and in-memory `world_icon.jpeg` thumbnails without locking files during import.
+- **Platform-Agnostic Cloud Schema (Option B):** Switched the v1 sync service to `MinecraftSync/<WorldName>/snapshots/` (1 active snapshot per device) and `MinecraftSync/<WorldName>/archive/` (optional post-import archiving with configurable retention, default `1`).
+- **Per-Device Identity & Multi-Device Snapshot Picker:** Added persistent 12-hex `device_id` and editable `device_name` fields in settings and manifests (nullable/backward-compatible). Publishing only replaces prior snapshots from the same `device_id`, and importing opens a modal `SnapshotPickerWindow` when multiple other devices have `.READY` snapshots.
+- **7-Language Localization & Friendly Diagnostics:** Added complete key parity across English, Spanish, Portuguese, Italian, Russian, Chinese, and Japanese (`LocalizationService`), friendly error classification with actionable fixes (`ErrorHelper`), and a color-coded Activity Log with Copy/Clear controls.
+- **Quick Folders:** Added one-click buttons to open Local Backups, the Minecraft Worlds folder, and OneDrive in the browser.
+- **Automated Test Suite (`windows-app/WMSync.Windows.Tests`):** Added 20 xUnit tests covering packaging, strict v0.3.2 contract verification, recovery/rollback, multi-device publish/import, archive retention, and 7-language key parity.
+
+### Changed
+- **Dynamic Minecraft-Running Warning:** The "Close Minecraft before syncing" warning in the Windows app now only appears when the `Minecraft.Windows` Bedrock game process is actually detected running (polled every 3 seconds, with proper `Process` handle disposal).
+- **Safer Default Backup Path:** Changed the default `BackupsRoot` to `%LOCALAPPDATA%\WMSync\Backups` (with automatic migration from legacy OneDrive-redirected `Documents\MinecraftBackups` paths) and added retry logic for directory moves to avoid OneDrive file locks.
+
+### Notes
+- Local backup, cloud publishing, and folder creation have been verified on Windows. Cross-device import is implemented and unit-tested, pending end-to-end validation with the upcoming Android v1 app.
+- Legacy CLI scripts (`v0.3.2`) remain available in the repository root.
+
 ## [0.3.2] - 2026-12-18
 
 ### Changed

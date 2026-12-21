@@ -3,16 +3,46 @@
 # 🌍 Windroid Minecraft Sync (WMSync)
 
 ![License](https://img.shields.io/badge/License-GPL_v3-blue.svg)
-![Status](https://img.shields.io/badge/Status-Early_Development-orange.svg)
+![Status](https://img.shields.io/badge/Status-Pre--release_v0.4.0-orange.svg)
+![.NET](https://img.shields.io/badge/.NET_8_WPF-512BD4?style=flat&logo=dotnet&logoColor=white)
 ![PowerShell](https://img.shields.io/badge/PowerShell-%235391FE.svg?style=flat&logo=powershell&logoColor=white)
 
-**Windroid Minecraft Sync** is a per-platform publish and import automation tool for moving Minecraft Bedrock worlds between Windows and Android devices using OneDrive as a shared transfer medium.
+**Windroid Minecraft Sync** is a per-platform publish, backup, and import tool for moving Minecraft Bedrock worlds between Windows and Android devices using OneDrive as a shared transfer medium.
 
-> **⚠️ Current Status:** This project is in early development (`v0.3.2`). It provides **manual per-platform publish and import** workflows, **not** automatic bidirectional synchronization: there is currently no automatic change detection, no shared logical world identity across platforms (especially on Android), and no automatic conflict resolution (`Concurrent/` is reserved for future use).
+> **⚠️ Current Status (`v0.4.0` Pre-release):** The native **Windows Desktop App** (`windows-app/WMSync.Windows`, .NET 8 WPF) is now available as a functional prototype (local backups, cloud publishing, and folder creation verified; cross-device import is implemented and awaiting end-to-end testing with the upcoming Android v1 app). Legacy CLI scripts (`v0.3.2`) remain available below. This project provides **manual per-platform publish and import** workflows, **not** automatic background bidirectional synchronization or automatic conflict merging.
 
-## ⚠️ Two Windows Sync Options (Choose One)
+## 🖥️ Windows Desktop App (`windows-app/`) — v0.4.0 Pre-release
 
-You can run the Windows side in **two equivalent ways** — both perform the exact same `Backup`, `Publish`, and `Import` workflow with `.manifest.json`, `.READY`, `SHA-256` checks, and `ImportRecovery`:
+A native **C# / .NET 8 WPF** client (`windows-app/WMSync.Windows`) that wraps the verified publish/import/backup pipeline in a user-friendly desktop interface.
+
+### Requirements
+- **Windows 10/11** with **.NET 8** SDK (to build from source) or Runtime.
+- **`rclone`** installed and available in `PATH` (guided OneDrive OAuth sign-in is built into the app's **Settings** page).
+
+### Running from Source
+```powershell
+dotnet run --project .\windows-app\WMSync.Windows\WMSync.Windows.csproj
+```
+To run the automated unit test suite (20 tests):
+```powershell
+dotnet test .\windows-app\WMSync.Windows.Tests\WMSync.Windows.Tests.csproj
+```
+
+### Key Features
+- **Visual World Discovery:** Auto-detects GDK and UWP Minecraft Bedrock worlds, displaying each world's real `levelname.txt` name and `world_icon.jpeg` thumbnail (loaded in-memory to avoid file locks).
+- **Safe Backup, Publish & Import with Cancellation:** Every long-running action supports mid-flight cancellation (including terminating child `rclone.exe` processes). The "Close Minecraft before syncing" warning appears dynamically only when `Minecraft.Windows` is actually running.
+- **Per-Device Identity & Multi-Device Snapshot Picker:** Each installation persists a unique `device_id` (12-hex) and editable `device_name` (defaulting to machine name). Publishing only replaces snapshots created by the same `device_id`, and importing presents a modal **Snapshot Picker** whenever multiple other devices have `.READY` snapshots available.
+- **Platform-Agnostic Cloud Layout (Option B):** Uses `MinecraftSync/<WorldName>/snapshots/` (1 active snapshot per device) and `MinecraftSync/<WorldName>/archive/` (optional post-import archiving with configurable retention, default `1`).
+- **Two-Layer Recovery & Safer Defaults:** Local backups default to `%LOCALAPPDATA%\WMSync\Backups` (avoiding OneDrive KFM file locks) with staged `ImportRecovery` swap and transient `.minecraft_previous_*` rollback.
+- **Quick Folders:** One-click buttons to open **Local Backups**, the **Minecraft Worlds** folder, and **OneDrive** in the browser.
+- **7 UI Languages:** Full localization parity across English (`en`), Spanish (`es`), Portuguese (`pt`), Italian (`it`), Russian (`ru`), Chinese (`zh`), and Japanese (`ja`).
+- **Diagnostics:** Friendly status banner with suggested fixes on the main screen, plus a dedicated color-coded **Activity Log** tab (with Copy / Clear).
+
+---
+
+## 🛠️ Legacy / CLI Scripts (`v0.3.2`)
+
+You can also run the Windows side with PowerShell scripts — both perform the `Backup`, `Publish`, and `Import` workflow with `.manifest.json`, `.READY`, `SHA-256` checks, and `ImportRecovery`:
 
 1. **Standard (File Explorer / OneDrive Desktop Client) — `MinecraftSync_Bidireccional.ps1`**
    - Uses your local Windows OneDrive folder (`C:\Users\YourUser\OneDrive\MinecraftSync\...`).
@@ -95,7 +125,11 @@ Automated Android import is planned for `v1`. Currently:
 * `[Your_Choice_Path]/YourWorldName/initial/`: Timestamped local backups.
 * `[Your_Choice_Path]/YourWorldName/ImportRecovery/`: Durable recovery copy updated before every Windows `Import` via a staged swap (`.pending_ImportRecovery_*` + `.previous_ImportRecovery_*` with rollback on move failure). Note: this is distinct from the transient `.minecraft_previous_<Stamp>` folder used inside `minecraftWorlds` to roll back an immediate installation failure.
 
-**☁️ OneDrive Structure (`MinecraftSync/YourWorldName/`):**
+**☁️ OneDrive Structure — Desktop App v0.4.0+ (Option B, Platform-Agnostic):**
+* `MinecraftSync/YourWorldName/snapshots/`: Active verified snapshots (`.mcworld`, `.mcworld.manifest.json`, `.mcworld.READY`), up to **1 active snapshot per `device_id`**. Filenames include platform, device tag, and timestamp (e.g., `MyWorld_windows_MyPC-a1b2c3_2026-12-22_00-00-00.mcworld`).
+* `MinecraftSync/YourWorldName/archive/`: Previously imported snapshots moved here after a successful import (toggleable in Settings, configurable retention defaulting to `1`).
+
+**☁️ OneDrive Structure — Legacy CLI Scripts v0.3.2 (`MinecraftSync/YourWorldName/`):**
 * `backups/`: Optional manual backup space.
 * `Concurrent/`: Reserved for future multi-device state tracking.
 * `releases/`: Windows exports (`.mcworld`, `.mcworld.manifest.json`, `.mcworld.READY`).
