@@ -108,6 +108,10 @@
                             Content="Settings"
                             Style="{StaticResource SidebarButtonStyle}"
                             Click="OnNavSettingsClick" />
+                    <Button x:Name="NavLogButton"
+                            Content="Activity Log"
+                            Style="{StaticResource SidebarButtonStyle}"
+                            Click="OnNavLogClick" />
                     <Button x:Name="NavHelpButton"
                             Content="Help &amp; Guide"
                             Style="{StaticResource SidebarButtonStyle}"
@@ -311,36 +315,45 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Activity Log Card -->
-                    <Border Style="{StaticResource CardBorderStyle}" Margin="0">
-                        <StackPanel>
-                            <DockPanel Margin="0,0,0,8">
-                                <Button x:Name="ClearLogButton"
-                                        DockPanel.Dock="Right"
-                                        Content="Clear Log"
-                                        Style="{StaticResource SecondaryButtonStyle}"
-                                        Padding="10,4"
-                                        FontSize="11"
-                                        Click="OnClearLogClick" />
-                                <TextBlock x:Name="LogTitleText"
-                                           Text="Activity Log"
+                    <!-- Friendly Status Banner (replaces raw terminal on main Sync screen) -->
+                    <Border x:Name="StatusBannerBorder"
+                            Background="{StaticResource CardDarkBrush}"
+                            BorderBrush="{StaticResource BorderDarkBrush}"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            Padding="16"
+                            Margin="0">
+                        <DockPanel>
+                            <Button x:Name="ViewLogButton"
+                                    DockPanel.Dock="Right"
+                                    Content="View Log"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Padding="12,6"
+                                    FontSize="12"
+                                    VerticalAlignment="Center"
+                                    Margin="12,0,0,0"
+                                    Click="OnViewLogClick" />
+                            <StackPanel>
+                                <TextBlock x:Name="StatusBannerTitleText"
+                                           Text="Ready"
                                            Foreground="{StaticResource TextPrimaryBrush}"
                                            FontSize="14"
-                                           FontWeight="Bold"
-                                           VerticalAlignment="Center" />
-                            </DockPanel>
-                            <TextBox x:Name="ActivityLogBox"
-                                     IsReadOnly="True"
-                                     TextWrapping="Wrap"
-                                     VerticalScrollBarVisibility="Auto"
-                                     Height="195"
-                                     Background="{StaticResource SurfaceInsetBrush}"
-                                     Foreground="{StaticResource TextMutedBrush}"
-                                     BorderBrush="{StaticResource BorderDarkBrush}"
-                                     FontFamily="Consolas"
-                                     FontSize="12"
-                                     Padding="10" />
-                        </StackPanel>
+                                           FontWeight="Bold" />
+                                <TextBlock x:Name="StatusBannerBodyText"
+                                           Text="Ready. Choose an action above to back up or sync your world."
+                                           Foreground="{StaticResource TextMutedBrush}"
+                                           FontSize="13"
+                                           TextWrapping="Wrap"
+                                           Margin="0,4,0,0" />
+                                <TextBlock x:Name="StatusBannerFixText"
+                                           Text=""
+                                           Foreground="{StaticResource TextPrimaryBrush}"
+                                           FontSize="12"
+                                           TextWrapping="Wrap"
+                                           Visibility="Collapsed"
+                                           Margin="0,6,0,0" />
+                            </StackPanel>
+                        </DockPanel>
                     </Border>
                 </StackPanel>
 
@@ -494,7 +507,75 @@
                     </Border>
                 </StackPanel>
 
-                <!-- PAGE 2: HELP & GUIDE -->
+                <!-- PAGE 2: ACTIVITY LOG & CONSOLE -->
+                <StackPanel x:Name="PageLog" Visibility="Collapsed">
+                    <DockPanel Margin="0,0,0,14">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="CopyLogButton"
+                                    Content="Copy Log"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Padding="12,6"
+                                    FontSize="12"
+                                    Margin="0,0,8,0"
+                                    Click="OnCopyLogClick" />
+                            <Button x:Name="ClearLogButton"
+                                    Content="Clear Log"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Padding="12,6"
+                                    FontSize="12"
+                                    Click="OnClearLogClick" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock x:Name="PageLogTitleText"
+                                       Text="Activity Log &amp; Console"
+                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                       FontSize="22"
+                                       FontWeight="Bold" />
+                            <TextBlock x:Name="PageLogSubtitleText"
+                                       Text="Detailed diagnostic messages for sync, backup, and cloud operations."
+                                       Foreground="{StaticResource TextMutedBrush}"
+                                       FontSize="13"
+                                       Margin="0,3,0,0" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <Border Background="{StaticResource SurfaceInsetBrush}"
+                            BorderBrush="{StaticResource BorderDarkBrush}"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            Padding="12">
+                        <ScrollViewer x:Name="LogScrollViewer"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled"
+                                      Height="460">
+                            <ItemsControl x:Name="LogItemsControl">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,0,0,4">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="68" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0"
+                                                       Text="{Binding Timestamp}"
+                                                       Foreground="#64748B"
+                                                       FontFamily="Consolas"
+                                                       FontSize="12" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding Message}"
+                                                       Foreground="{Binding Foreground}"
+                                                       FontFamily="Consolas"
+                                                       FontSize="12"
+                                                       TextWrapping="Wrap" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Border>
+                </StackPanel>
+
+                <!-- PAGE 3: HELP & GUIDE -->
                 <StackPanel x:Name="PageHelp" Visibility="Collapsed">
                     <TextBlock x:Name="PageHelpTitleText"
                                Text="Help &amp; How WMSync Works"

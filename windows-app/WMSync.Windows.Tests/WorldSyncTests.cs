@@ -360,6 +360,27 @@ public sealed class WorldSyncTests : IDisposable
         }
     }
 
+    [Fact]
+    public void ErrorHelper_ClassifiesCommonErrorsWithActionableSolutions()
+    {
+        var loc = new LocalizationService();
+        loc.SetLanguage("es");
+
+        var mc = ErrorHelper.Classify(new InvalidOperationException("Minecraft appears to be running (Minecraft.Windows (PID 123))."), loc);
+        Assert.Contains("abierto", mc.Summary, StringComparison.OrdinalIgnoreCase);
+        Assert.NotEmpty(mc.Solution);
+
+        var access = ErrorHelper.Classify(new UnauthorizedAccessException("Access to the path 'C:\\OneDrive\\x' is denied."), loc);
+        Assert.Contains("bloqueado", access.Summary, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("OneDrive", access.Solution, StringComparison.OrdinalIgnoreCase);
+
+        var rclone = ErrorHelper.Classify(new FileNotFoundException("rclone.exe was not found."), loc);
+        Assert.Contains("rclone.exe", rclone.Summary, StringComparison.OrdinalIgnoreCase);
+
+        var pkg = ErrorHelper.Classify(new InvalidDataException("Archive SHA-256 mismatch."), loc);
+        Assert.Contains("integridad", pkg.Summary, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static void ForceDeleteDirectory(string path)
     {
         if (!Directory.Exists(path)) return;

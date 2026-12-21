@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
@@ -11,6 +12,7 @@ using WMSync.Windows.Services;
 namespace WMSync.Windows;
 
 public sealed record WorldListItem(string DisplayName, string FolderPath, ImageSource? Thumbnail, bool HasThumbnail);
+public sealed record LogEntry(string Timestamp, string Message, Brush Foreground);
 
 public partial class MainWindow : Window
 {
@@ -26,6 +28,15 @@ public partial class MainWindow : Window
     private readonly RcloneCloudStorageProvider _cloudProvider;
     private readonly AppSettings _settings;
     private readonly IProgress<string> _logProgress;
+    private readonly ObservableCollection<LogEntry> _logEntries = [];
+    private static readonly Brush LogInfoBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#CBD5E1"));
+    private static readonly Brush LogSuccessBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#4ADE80"));
+    private static readonly Brush LogWarnBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FBBF24"));
+    private static readonly Brush LogErrorBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F87171"));
+    private static readonly Brush BannerDefaultBg = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#171C22"));
+    private static readonly Brush BannerSuccessBg = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0F241A"));
+    private static readonly Brush BannerWarnBg = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#261E0F"));
+    private static readonly Brush BannerErrorBg = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#2A1215"));
     private bool _isInitializing = true;
     private bool _isBusy;
     private bool _isCloudConnected;
@@ -34,6 +45,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        LogItemsControl.ItemsSource = _logEntries;
 
         _settings = _settingsService.Load();
         _loc.SetLanguage(_settings.Language);
@@ -99,6 +111,7 @@ public partial class MainWindow : Window
         AppSubtitleText.Text = _loc.Get("AppSubtitle");
         NavSyncButton.Content = _loc.Get("NavSync");
         NavSettingsButton.Content = _loc.Get("NavSettings");
+        NavLogButton.Content = _loc.Get("NavLog");
         NavHelpButton.Content = _loc.Get("NavHelp");
         NavContactButton.Content = _loc.Get("NavContact");
 
@@ -114,8 +127,17 @@ public partial class MainWindow : Window
         PublishButton.Content = _loc.Get("BtnPublish");
         ImportButton.Content = _loc.Get("BtnImport");
         CancelButton.Content = _loc.Get("BtnCancel");
-        LogTitleText.Text = _loc.Get("LogTitle");
+        ViewLogButton.Content = _loc.Get("BtnViewLog");
+        PageLogTitleText.Text = _loc.Get("PageLogTitle");
+        PageLogSubtitleText.Text = _loc.Get("PageLogSubtitle");
+        CopyLogButton.Content = _loc.Get("BtnCopyLog");
         ClearLogButton.Content = _loc.Get("BtnClearLog");
+
+        if (StatusBannerFixText.Visibility != Visibility.Visible)
+        {
+            StatusBannerTitleText.Text = "WMSync";
+            StatusBannerBodyText.Text = _loc.Get("StatusReady");
+        }
 
         PageSettingsTitleText.Text = _loc.Get("PageSettingsTitle");
         PageSettingsSubtitleText.Text = _loc.Get("PageSettingsSubtitle");
@@ -161,21 +183,25 @@ public partial class MainWindow : Window
     {
         PageSync.Visibility = index == 0 ? Visibility.Visible : Visibility.Collapsed;
         PageSettings.Visibility = index == 1 ? Visibility.Visible : Visibility.Collapsed;
-        PageHelp.Visibility = index == 2 ? Visibility.Visible : Visibility.Collapsed;
-        PageContact.Visibility = index == 3 ? Visibility.Visible : Visibility.Collapsed;
+        PageLog.Visibility = index == 2 ? Visibility.Visible : Visibility.Collapsed;
+        PageHelp.Visibility = index == 3 ? Visibility.Visible : Visibility.Collapsed;
+        PageContact.Visibility = index == 4 ? Visibility.Visible : Visibility.Collapsed;
 
         var normal = (Style)FindResource("SidebarButtonStyle");
         var active = (Style)FindResource("SidebarActiveButtonStyle");
         NavSyncButton.Style = index == 0 ? active : normal;
         NavSettingsButton.Style = index == 1 ? active : normal;
-        NavHelpButton.Style = index == 2 ? active : normal;
-        NavContactButton.Style = index == 3 ? active : normal;
+        NavLogButton.Style = index == 2 ? active : normal;
+        NavHelpButton.Style = index == 3 ? active : normal;
+        NavContactButton.Style = index == 4 ? active : normal;
     }
 
     private void OnNavSyncClick(object sender, RoutedEventArgs e) => ShowPage(0);
     private void OnNavSettingsClick(object sender, RoutedEventArgs e) => ShowPage(1);
-    private void OnNavHelpClick(object sender, RoutedEventArgs e) => ShowPage(2);
-    private void OnNavContactClick(object sender, RoutedEventArgs e) => ShowPage(3);
+    private void OnNavLogClick(object sender, RoutedEventArgs e) => ShowPage(2);
+    private void OnNavHelpClick(object sender, RoutedEventArgs e) => ShowPage(3);
+    private void OnNavContactClick(object sender, RoutedEventArgs e) => ShowPage(4);
+    private void OnViewLogClick(object sender, RoutedEventArgs e) => ShowPage(2);
 
     private void DetectWorlds()
     {
@@ -403,7 +429,16 @@ public partial class MainWindow : Window
             : _loc.Get("PolicyRecoveryOnly");
     }
 
-    private void OnClearLogClick(object sender, RoutedEventArgs e) => ActivityLogBox.Clear();
+    private void OnClearLogClick(object sender, RoutedEventArgs e) => _logEntries.Clear();
+
+    private void OnCopyLogClick(object sender, RoutedEventArgs e)
+    {
+        var text = string.Join(Environment.NewLine, _logEntries.Select(entry => $"{entry.Timestamp} {entry.Message}"));
+        if (!string.IsNullOrEmpty(text))
+        {
+            Clipboard.SetText(text);
+        }
+    }
     private void OnOpenRepoClick(object sender, RoutedEventArgs e) => OpenUrl(RepoUrl);
     private void OnOpenReleasesClick(object sender, RoutedEventArgs e) => OpenUrl(ReleasesUrl);
     private void OnOpenIssuesClick(object sender, RoutedEventArgs e) => OpenUrl(IssuesUrl);
@@ -439,15 +474,43 @@ public partial class MainWindow : Window
         try
         {
             await action(_operationCts.Token);
+            SetStatusBanner(
+                BannerSuccessBg,
+                LogSuccessBrush,
+                _loc.Get("StatusSuccessTitle"),
+                $"{name} — OK",
+                null);
         }
         catch (OperationCanceledException)
         {
             AppendLog($"[Cancelled] {name} was cancelled by the user.");
+            SetStatusBanner(
+                BannerWarnBg,
+                LogWarnBrush,
+                _loc.Get("StatusCancelledTitle"),
+                name,
+                null);
         }
         catch (Exception ex)
         {
-            AppendLog($"[ERROR] {name}: {ex.Message}");
-            MessageBox.Show(this, ex.Message, $"WMSync — {name}", MessageBoxButton.OK, MessageBoxImage.Warning);
+            var friendly = ErrorHelper.Classify(ex, _loc);
+            AppendLog($"[ERROR] {name}: {friendly.Summary}");
+            AppendLog($"[ERROR] {_loc.Get("SuggestedFixLabel")} {friendly.Solution}");
+            AppendLog($"[ERROR] Detail: {friendly.TechnicalDetails}");
+
+            SetStatusBanner(
+                BannerErrorBg,
+                LogErrorBrush,
+                _loc.Get("StatusErrorTitle"),
+                friendly.Summary,
+                $"{_loc.Get("SuggestedFixLabel")} {friendly.Solution}");
+
+            MessageBox.Show(
+                this,
+                $"{friendly.Summary}\n\n{_loc.Get("SuggestedFixLabel")} {friendly.Solution}",
+                $"WMSync — {name}",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
         }
         finally
         {
@@ -473,10 +536,45 @@ public partial class MainWindow : Window
         OperationStatusRow.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    private void SetStatusBanner(Brush background, Brush borderAndTitle, string title, string body, string? fix)
+    {
+        StatusBannerBorder.Background = background;
+        StatusBannerBorder.BorderBrush = borderAndTitle;
+        StatusBannerTitleText.Foreground = borderAndTitle;
+        StatusBannerTitleText.Text = title;
+        StatusBannerBodyText.Text = body;
+        if (!string.IsNullOrWhiteSpace(fix))
+        {
+            StatusBannerFixText.Text = fix;
+            StatusBannerFixText.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            StatusBannerFixText.Text = string.Empty;
+            StatusBannerFixText.Visibility = Visibility.Collapsed;
+        }
+    }
+
     private void AppendLog(string message)
     {
-        var line = $"{DateTime.Now:HH:mm:ss} {message}";
-        ActivityLogBox.AppendText(string.IsNullOrEmpty(ActivityLogBox.Text) ? line : Environment.NewLine + line);
-        ActivityLogBox.ScrollToEnd();
+        var brush = LogInfoBrush;
+        if (message.Contains("[ERROR]", StringComparison.OrdinalIgnoreCase))
+        {
+            brush = LogErrorBrush;
+        }
+        else if (message.Contains("[Cancel", StringComparison.OrdinalIgnoreCase) ||
+                 message.Contains("Warning", StringComparison.OrdinalIgnoreCase))
+        {
+            brush = LogWarnBrush;
+        }
+        else if (message.Contains("Completed", StringComparison.OrdinalIgnoreCase) ||
+                 message.Contains("connected and verified", StringComparison.OrdinalIgnoreCase) ||
+                 message.Contains("successfully", StringComparison.OrdinalIgnoreCase))
+        {
+            brush = LogSuccessBrush;
+        }
+
+        _logEntries.Add(new LogEntry(DateTime.Now.ToString("HH:mm:ss"), message, brush));
+        LogScrollViewer.ScrollToEnd();
     }
 }
