@@ -28,9 +28,10 @@ public sealed class WorldSyncService
     {
         await Task.Run(() =>
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var worldPath = RequireValidWorldAndClosedGame(settings);
             var stamp = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss-fff");
-            var backupDir = CreateTimestampedBackup(worldPath, settings, stamp, log);
+            var backupDir = CreateTimestampedBackup(worldPath, settings, stamp, log, cancellationToken);
             var pruned = _pkg.PruneOldBackups(Path.GetDirectoryName(backupDir)!, settings.KeepLocalBackups);
             if (pruned > 0)
             {
@@ -63,7 +64,7 @@ public sealed class WorldSyncService
             var sourceForPack = worldPath;
             if (settings.CreateLocalBackup)
             {
-                sourceForPack = await Task.Run(() => CreateTimestampedBackup(worldPath, settings, stamp, log), cancellationToken);
+                sourceForPack = await Task.Run(() => CreateTimestampedBackup(worldPath, settings, stamp, log, cancellationToken), cancellationToken);
             }
 
             var versionName = $"{worldName}_version_{stamp}";
@@ -76,7 +77,7 @@ public sealed class WorldSyncService
             var localReady = Path.Combine(stageDir, readyLeaf);
 
             log.Report("[Publish] Packaging and verifying .mcworld locally...");
-            await Task.Run(() => _pkg.CreateVerifiedMcworld(sourceForPack, localMcworld, stageDir), cancellationToken);
+            await Task.Run(() => _pkg.CreateVerifiedMcworld(sourceForPack, localMcworld, stageDir, cancellationToken), cancellationToken);
 
             var sizeBytes = new FileInfo(localMcworld).Length;
             var sha256 = _pkg.ComputeSha256(localMcworld);
@@ -214,12 +215,12 @@ public sealed class WorldSyncService
 
             if (settings.CreateLocalBackup)
             {
-                await Task.Run(() => CreateTimestampedBackup(worldPath, settings, stamp, log), cancellationToken);
+                await Task.Run(() => CreateTimestampedBackup(worldPath, settings, stamp, log, cancellationToken), cancellationToken);
             }
 
             var recoveryPath = Path.Combine(settings.BackupsRoot, worldName, "ImportRecovery");
             log.Report($"[Import] Updating durable ImportRecovery at '{recoveryPath}'...");
-            await Task.Run(() => _pkg.UpdateImportRecovery(worldPath, recoveryPath, stamp), cancellationToken);
+            await Task.Run(() => _pkg.UpdateImportRecovery(worldPath, recoveryPath, stamp, cancellationToken), cancellationToken);
 
             log.Report("[Import] Installing world with rollback protection...");
             await Task.Run(() => _pkg.ImportMcworldSafely(localMcworld, worldPath, stamp), cancellationToken);
@@ -273,9 +274,10 @@ public sealed class WorldSyncService
         }
 
         _pkg.AssertWorldValid(settings.SelectedWorldPath);
-        if (_pkg.IsMinecraftRunning())
+        var runningProcess = _pkg.GetRunningMinecraftProcessInfo();
+        if (runningProcess is not null)
         {
-            throw new InvalidOperationException("Minecraft appears to be running. Close the game completely before syncing.");
+            throw new InvalidOperationException($"Minecraft appears to be running ({runningProcess}). Close the game completely before syncing.");
         }
         return settings.SelectedWorldPath;
     }
@@ -299,7 +301,7 @@ public sealed class WorldSyncService
         return name;
     }
 
-    private string CreateTimestampedBackup(string worldPath, AppSettings settings, string stamp, IProgress<string> log)
+    private string CreateTimestampedBackup(string worldPath, AppSettings settings, string stamp, IProgress<string> log, CancellationToken cancellationToken = default)
     {
         var worldName = string.IsNullOrWhiteSpace(settings.CloudWorldName) ? "DefaultWorld" : settings.CloudWorldName.Trim();
         var backupsDir = Path.Combine(settings.BackupsRoot, worldName, "initial");
@@ -308,8 +310,17 @@ public sealed class WorldSyncService
         var pending = Path.Combine(backupsDir, $".pending_{stamp}");
         var final = Path.Combine(backupsDir, stamp);
         log.Report($"[Backup] Creating verified local backup at '{final}'...");
-        _pkg.CopyWorldVerified(worldPath, pending);
-        Directory.Move(pending, final);
-        return final;
+        try
+        {
+            _pkg.CopyWorldVerified(worldPath, pending, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            Directory.Move(pending, final);
+            return final;
+        }
+        catch
+        {
+            try { WorldPackageService.DeleteDirectoryForce(pending); } catch { }
+            throw;
+        }
     }
 }

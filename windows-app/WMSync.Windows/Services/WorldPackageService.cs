@@ -38,36 +38,40 @@ public sealed partial class WorldPackageService
         }
     }
 
-    public bool IsMinecraftRunning()
+    public string? GetRunningMinecraftProcessInfo()
     {
-        var names = new[] { "Minecraft.Windows", "Minecraft" };
-        foreach (var name in names)
+        // Only check the actual Bedrock game process ("Minecraft.Windows"), not the launcher ("Minecraft.exe").
+        var currentPid = Environment.ProcessId;
+        foreach (var proc in Process.GetProcessesByName("Minecraft.Windows"))
         {
-            if (Process.GetProcessesByName(name).Length > 0)
+            if (proc.Id != currentPid)
             {
-                return true;
+                return $"{proc.ProcessName} (PID {proc.Id})";
             }
         }
-        return false;
+        return null;
     }
 
-    public void CopyWorldVerified(string source, string destination)
+    public bool IsMinecraftRunning() => GetRunningMinecraftProcessInfo() is not null;
+
+    public void CopyWorldVerified(string source, string destination, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         AssertWorldValid(source);
         if (Directory.Exists(destination) || File.Exists(destination))
         {
             throw new IOException($"Destination already exists and will not be overwritten: {destination}");
         }
 
-        CopyDirectoryRecursive(source, destination);
+        CopyDirectoryRecursive(source, destination, cancellationToken);
         AssertWorldValid(destination);
-        AssertWorldsMatch(source, destination);
+        AssertWorldsMatch(source, destination, cancellationToken);
     }
 
-    public void AssertWorldsMatch(string source, string destination)
+    public void AssertWorldsMatch(string source, string destination, CancellationToken cancellationToken = default)
     {
-        var srcFiles = GetFingerprint(source);
-        var dstFiles = GetFingerprint(destination);
+        var srcFiles = GetFingerprint(source, cancellationToken);
+        var dstFiles = GetFingerprint(destination, cancellationToken);
 
         if (srcFiles.Count != dstFiles.Count)
         {
@@ -85,8 +89,9 @@ public sealed partial class WorldPackageService
         }
     }
 
-    public void CreateVerifiedMcworld(string sourceWorld, string destinationFile, string workRoot)
+    public void CreateVerifiedMcworld(string sourceWorld, string destinationFile, string workRoot, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         AssertWorldValid(sourceWorld);
         if (File.Exists(destinationFile))
         {
@@ -98,9 +103,10 @@ public sealed partial class WorldPackageService
         try
         {
             ZipFile.CreateFromDirectory(sourceWorld, zipPath, CompressionLevel.Optimal, includeBaseDirectory: false);
+            cancellationToken.ThrowIfCancellationRequested();
             ZipFile.ExtractToDirectory(zipPath, verifyDir);
             var verifiedRoot = FindWorldRoot(verifyDir);
-            AssertWorldsMatch(sourceWorld, verifiedRoot);
+            AssertWorldsMatch(sourceWorld, verifiedRoot, cancellationToken);
             File.Move(zipPath, destinationFile);
         }
         finally
@@ -235,8 +241,9 @@ public sealed partial class WorldPackageService
         }
     }
 
-    public void UpdateImportRecovery(string sourceWorld, string recoveryPath, string stamp)
+    public void UpdateImportRecovery(string sourceWorld, string recoveryPath, string stamp, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var parent = Path.GetDirectoryName(recoveryPath)
             ?? throw new InvalidOperationException("Invalid ImportRecovery path.");
         Directory.CreateDirectory(parent);
@@ -246,7 +253,8 @@ public sealed partial class WorldPackageService
 
         try
         {
-            CopyWorldVerified(sourceWorld, pendingPath);
+            CopyWorldVerified(sourceWorld, pendingPath, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             if (Directory.Exists(recoveryPath))
             {
                 Directory.Move(recoveryPath, previousPath);
@@ -405,7 +413,7 @@ public sealed partial class WorldPackageService
         return candidates[0];
     }
 
-    private static List<(string RelativePath, long Length, string Sha256)> GetFingerprint(string rootPath)
+    private static List<(string RelativePath, long Length, string Sha256)> GetFingerprint(string rootPath, CancellationToken cancellationToken = default)
     {
         var files = Directory.GetFiles(rootPath, "*", SearchOption.AllDirectories)
             .OrderBy(p => p, StringComparer.Ordinal)
@@ -419,6 +427,7 @@ public sealed partial class WorldPackageService
         var list = new List<(string, long, string)>(files.Count);
         foreach (var file in files)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var rel = Path.GetRelativePath(rootPath, file);
             var len = new FileInfo(file).Length;
             using var stream = File.OpenRead(file);
@@ -428,18 +437,21 @@ public sealed partial class WorldPackageService
         return list;
     }
 
-    private static void CopyDirectoryRecursive(string sourceDir, string destinationDir)
+    private static void CopyDirectoryRecursive(string sourceDir, string destinationDir, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         Directory.CreateDirectory(destinationDir);
         foreach (var file in Directory.GetFiles(sourceDir))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var destFile = Path.Combine(destinationDir, Path.GetFileName(file));
             File.Copy(file, destFile, overwrite: false);
         }
         foreach (var dir in Directory.GetDirectories(sourceDir))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var destSub = Path.Combine(destinationDir, Path.GetFileName(dir));
-            CopyDirectoryRecursive(dir, destSub);
+            CopyDirectoryRecursive(dir, destSub, cancellationToken);
         }
     }
 }

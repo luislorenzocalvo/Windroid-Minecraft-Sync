@@ -29,6 +29,7 @@ public partial class MainWindow : Window
     private bool _isInitializing = true;
     private bool _isBusy;
     private bool _isCloudConnected;
+    private CancellationTokenSource? _operationCts;
 
     public MainWindow()
     {
@@ -112,6 +113,7 @@ public partial class MainWindow : Window
         BackupButton.Content = _loc.Get("BtnLocalBackup");
         PublishButton.Content = _loc.Get("BtnPublish");
         ImportButton.Content = _loc.Get("BtnImport");
+        CancelButton.Content = _loc.Get("BtnCancel");
         LogTitleText.Text = _loc.Get("LogTitle");
         ClearLogButton.Content = _loc.Get("BtnClearLog");
 
@@ -264,11 +266,11 @@ public partial class MainWindow : Window
 
     private async void OnConnectCloudClick(object sender, RoutedEventArgs e)
     {
-        await RunOperationAsync("Connect OneDrive", async () =>
+        await RunOperationAsync("Connect OneDrive", async ct =>
         {
             _cloudProvider.SetRemoteName(_settings.RemoteName);
             AppendLog($"[Cloud] Starting OneDrive authorization for '{_settings.RemoteName}:'...");
-            _isCloudConnected = await _cloudProvider.ConnectAsync();
+            _isCloudConnected = await _cloudProvider.ConnectAsync(ct);
             UpdateCloudBadge();
             AppendLog(_isCloudConnected
                 ? "[Cloud] OneDrive connected and verified."
@@ -277,7 +279,7 @@ public partial class MainWindow : Window
     }
 
     private async void OnCheckCloudClick(object sender, RoutedEventArgs e)
-        => await RunOperationAsync("Check Connection", RefreshCloudStatusAsync);
+        => await RunOperationAsync("Check Connection", _ => RefreshCloudStatusAsync());
 
     private void OnAutoDetectWorldClick(object sender, RoutedEventArgs e) => DetectWorlds();
 
@@ -412,21 +414,35 @@ public partial class MainWindow : Window
     }
 
     private async void OnBackupClick(object sender, RoutedEventArgs e)
-        => await RunOperationAsync("Backup", () => _syncService.BackupAsync(_settings, _logProgress));
+        => await RunOperationAsync("Backup", ct => _syncService.BackupAsync(_settings, _logProgress, ct));
 
     private async void OnPublishClick(object sender, RoutedEventArgs e)
-        => await RunOperationAsync("Publish", () => _syncService.PublishAsync(_settings, _cloudProvider, _logProgress));
+        => await RunOperationAsync("Publish", ct => _syncService.PublishAsync(_settings, _cloudProvider, _logProgress, ct));
 
     private async void OnImportClick(object sender, RoutedEventArgs e)
-        => await RunOperationAsync("Import", () => _syncService.ImportAsync(_settings, _cloudProvider, _logProgress));
+        => await RunOperationAsync("Import", ct => _syncService.ImportAsync(_settings, _cloudProvider, _logProgress, ct));
 
-    private async Task RunOperationAsync(string name, Func<Task> action)
+    private void OnCancelOperationClick(object sender, RoutedEventArgs e)
+    {
+        if (_operationCts is null || _operationCts.IsCancellationRequested) return;
+        CancelButton.IsEnabled = false;
+        CancelButton.Content = _loc.Get("StatusCancelling");
+        AppendLog("[Cancel] Cancelling current operation...");
+        _operationCts.Cancel();
+    }
+
+    private async Task RunOperationAsync(string name, Func<CancellationToken, Task> action)
     {
         if (_isBusy) return;
+        _operationCts = new CancellationTokenSource();
         SetBusy(true);
         try
         {
-            await action();
+            await action(_operationCts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            AppendLog($"[Cancelled] {name} was cancelled by the user.");
         }
         catch (Exception ex)
         {
@@ -435,6 +451,9 @@ public partial class MainWindow : Window
         }
         finally
         {
+            _operationCts.Dispose();
+            _operationCts = null;
+            CancelButton.Content = _loc.Get("BtnCancel");
             SetBusy(false);
         }
     }
@@ -450,7 +469,8 @@ public partial class MainWindow : Window
         BackupButton.IsEnabled = !busy;
         PublishButton.IsEnabled = !busy;
         ImportButton.IsEnabled = !busy;
-        OperationProgressBar.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        CancelButton.IsEnabled = busy;
+        OperationStatusRow.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void AppendLog(string message)

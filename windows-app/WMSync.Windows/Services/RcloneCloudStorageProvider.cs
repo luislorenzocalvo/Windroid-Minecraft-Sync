@@ -301,6 +301,21 @@ public sealed class RcloneCloudStorageProvider : ICloudStorageProvider
         using var process = new Process { StartInfo = psi };
         process.Start();
 
+        using var reg = cancellationToken.Register(() =>
+        {
+            try
+            {
+                if (!process.HasExited)
+                {
+                    process.Kill(entireProcessTree: true);
+                }
+            }
+            catch
+            {
+                // Ignore if process already exited.
+            }
+        });
+
         var stdOutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
         var stdErrTask = process.StandardError.ReadToEndAsync(cancellationToken);
         await process.WaitForExitAsync(cancellationToken);

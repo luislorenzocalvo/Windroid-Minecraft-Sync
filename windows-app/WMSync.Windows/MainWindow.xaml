@@ -289,14 +289,25 @@
                                         Style="{StaticResource DiamondButtonStyle}"
                                         Click="OnImportClick" />
                             </Grid>
-                            <ProgressBar x:Name="OperationProgressBar"
-                                         Height="4"
-                                         Margin="0,12,0,0"
-                                         IsIndeterminate="True"
-                                         Visibility="Collapsed"
-                                         Foreground="{StaticResource EmeraldBrush}"
-                                         Background="{StaticResource SurfaceInsetBrush}"
-                                         BorderThickness="0" />
+                            <DockPanel x:Name="OperationStatusRow" Margin="0,12,0,0" Visibility="Collapsed">
+                                <Button x:Name="CancelButton"
+                                        DockPanel.Dock="Right"
+                                        Content="Cancel"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        BorderBrush="#EF4444"
+                                        Foreground="#FCA5A5"
+                                        Padding="14,5"
+                                        FontSize="12"
+                                        Margin="12,0,0,0"
+                                        Click="OnCancelOperationClick" />
+                                <ProgressBar x:Name="OperationProgressBar"
+                                             Height="6"
+                                             IsIndeterminate="True"
+                                             VerticalAlignment="Center"
+                                             Foreground="{StaticResource EmeraldBrush}"
+                                             Background="{StaticResource SurfaceInsetBrush}"
+                                             BorderThickness="0" />
+                            </DockPanel>
                         </StackPanel>
                     </Border>
 

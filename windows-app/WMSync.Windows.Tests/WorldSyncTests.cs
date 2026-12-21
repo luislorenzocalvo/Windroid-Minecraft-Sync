@@ -344,6 +344,22 @@ public sealed class WorldSyncTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task Backup_ThrowsOperationCanceled_AndLeavesNoPendingFolders()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            _sync.BackupAsync(CreateSettings(createBackup: true), _nullLog, cts.Token));
+
+        var initialDir = Path.Combine(_backupsRoot, "MyWorld", "initial");
+        if (Directory.Exists(initialDir))
+        {
+            Assert.Empty(Directory.GetDirectories(initialDir, ".pending_*"));
+        }
+    }
+
     private static void ForceDeleteDirectory(string path)
     {
         if (!Directory.Exists(path)) return;
