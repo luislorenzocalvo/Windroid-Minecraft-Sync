@@ -32,7 +32,19 @@ public sealed class SettingsService
             }
 
             var json = File.ReadAllText(_settingsPath);
-            return JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? new AppSettings();
+            var settings = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? new AppSettings();
+
+            // Migrate old default BackupsRoot out of OneDrive Known Folder Move (OneDrive locks .pending_* folders).
+            if (!string.IsNullOrWhiteSpace(settings.BackupsRoot) &&
+                settings.BackupsRoot.Contains("OneDrive", StringComparison.OrdinalIgnoreCase) &&
+                settings.BackupsRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                    .EndsWith("MinecraftBackups", StringComparison.OrdinalIgnoreCase))
+            {
+                settings.BackupsRoot = AppSettings.DefaultBackupsRoot;
+                Save(settings);
+            }
+
+            return settings;
         }
         catch
         {

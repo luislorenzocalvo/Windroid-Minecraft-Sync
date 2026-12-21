@@ -257,18 +257,18 @@ public sealed partial class WorldPackageService
             cancellationToken.ThrowIfCancellationRequested();
             if (Directory.Exists(recoveryPath))
             {
-                Directory.Move(recoveryPath, previousPath);
+                MoveDirectoryWithRetry(recoveryPath, previousPath);
             }
 
             try
             {
-                Directory.Move(pendingPath, recoveryPath);
+                MoveDirectoryWithRetry(pendingPath, recoveryPath);
             }
             catch
             {
                 if (Directory.Exists(previousPath) && !Directory.Exists(recoveryPath))
                 {
-                    Directory.Move(previousPath, recoveryPath);
+                    MoveDirectoryWithRetry(previousPath, recoveryPath);
                 }
                 throw;
             }
@@ -298,7 +298,7 @@ public sealed partial class WorldPackageService
             var sourceRoot = FindWorldRoot(extractRoot);
             CopyWorldVerified(sourceRoot, stageWorld);
 
-            Directory.Move(destinationWorld, previousWorld);
+            MoveDirectoryWithRetry(destinationWorld, previousWorld);
             originalMoved = true;
 
             try
@@ -313,7 +313,7 @@ public sealed partial class WorldPackageService
                 }
                 if (originalMoved && Directory.Exists(previousWorld))
                 {
-                    Directory.Move(previousWorld, destinationWorld);
+                    MoveDirectoryWithRetry(previousWorld, destinationWorld);
                     originalMoved = false;
                 }
                 throw;
@@ -360,6 +360,22 @@ public sealed partial class WorldPackageService
             DeleteDirectoryForce(old.FullName);
         }
         return toDelete.Count;
+    }
+
+    public static void MoveDirectoryWithRetry(string sourceDir, string destinationDir, int maxAttempts = 5)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                Directory.Move(sourceDir, destinationDir);
+                return;
+            }
+            catch (Exception ex) when ((ex is IOException || ex is UnauthorizedAccessException) && attempt < maxAttempts)
+            {
+                Thread.Sleep(200 * attempt);
+            }
+        }
     }
 
     public static void DeleteDirectoryForce(string path)

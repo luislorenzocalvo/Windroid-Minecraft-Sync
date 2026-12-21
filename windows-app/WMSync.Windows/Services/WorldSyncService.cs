@@ -314,7 +314,7 @@ public sealed class WorldSyncService
         {
             _pkg.CopyWorldVerified(worldPath, pending, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            Directory.Move(pending, final);
+            WorldPackageService.MoveDirectoryWithRetry(pending, final);
             return final;
         }
         catch
