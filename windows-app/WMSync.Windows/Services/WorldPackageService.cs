@@ -42,14 +42,25 @@ public sealed partial class WorldPackageService
     {
         // Only check the actual Bedrock game process ("Minecraft.Windows"), not the launcher ("Minecraft.exe").
         var currentPid = Environment.ProcessId;
-        foreach (var proc in Process.GetProcessesByName("Minecraft.Windows"))
+        var processes = Process.GetProcessesByName("Minecraft.Windows");
+        try
         {
-            if (proc.Id != currentPid)
+            foreach (var proc in processes)
             {
-                return $"{proc.ProcessName} (PID {proc.Id})";
+                if (proc.Id != currentPid)
+                {
+                    return $"{proc.ProcessName} (PID {proc.Id})";
+                }
+            }
+            return null;
+        }
+        finally
+        {
+            foreach (var proc in processes)
+            {
+                proc.Dispose();
             }
         }
-        return null;
     }
 
     public bool IsMinecraftRunning() => GetRunningMinecraftProcessInfo() is not null;

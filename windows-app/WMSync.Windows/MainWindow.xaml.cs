@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using WMSync.Windows.Models;
 using WMSync.Windows.Services;
@@ -42,6 +43,7 @@ public partial class MainWindow : Window
     private bool _isBusy;
     private bool _isCloudConnected;
     private CancellationTokenSource? _operationCts;
+    private readonly DispatcherTimer _minecraftPollTimer;
 
     public MainWindow()
     {
@@ -73,7 +75,21 @@ public partial class MainWindow : Window
         AppendLog("[WMSync] Windows v1 initialized.");
         DetectWorlds();
         UpdateSummaryTiles();
+
+        _minecraftPollTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        _minecraftPollTimer.Tick += (_, _) => UpdateMinecraftWarningVisibility();
+        Closed += (_, _) => _minecraftPollTimer.Stop();
+        UpdateMinecraftWarningVisibility();
+        _minecraftPollTimer.Start();
+
         _ = RefreshCloudStatusAsync();
+    }
+
+    private void UpdateMinecraftWarningVisibility()
+    {
+        CloseMinecraftWarnText.Visibility = _packageService.IsMinecraftRunning()
+            ? Visibility.Visible
+            : Visibility.Collapsed;
     }
 
     private void InitializeLanguageCombo()
@@ -620,6 +636,7 @@ public partial class MainWindow : Window
             _operationCts = null;
             CancelButton.Content = _loc.Get("BtnCancel");
             SetBusy(false);
+            UpdateMinecraftWarningVisibility();
         }
     }
 
