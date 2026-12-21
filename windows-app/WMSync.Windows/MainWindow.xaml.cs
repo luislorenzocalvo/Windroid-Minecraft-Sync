@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     private const string RepoUrl = "https://github.com/luislorenzocalvo/Windroid-Minecraft-Sync";
     private const string ReleasesUrl = "https://github.com/luislorenzocalvo/Windroid-Minecraft-Sync/releases";
     private const string IssuesUrl = "https://github.com/luislorenzocalvo/Windroid-Minecraft-Sync/issues";
+    private const string OneDriveWebUrl = "https://onedrive.live.com/";
 
     private readonly SettingsService _settingsService = new();
     private readonly WorldDiscoveryService _worldDiscovery = new();
@@ -55,9 +56,13 @@ public partial class MainWindow : Window
 
         InitializeLanguageCombo();
         InitializeKeepBackupsCombo();
+        InitializeKeepArchiveCombo();
 
         RemoteNameBox.Text = _settings.RemoteName;
         CloudWorldNameBox.Text = _settings.CloudWorldName;
+        DeviceNameBox.Text = _settings.DeviceName;
+        DeviceIdText.Text = $"ID: {_settings.DeviceId}";
+        ArchiveImportedCheckBox.IsChecked = _settings.ArchiveImportedSnapshots;
         BackupsFolderBox.Text = _settings.BackupsRoot;
         CreateBackupCheckBox.IsChecked = _settings.CreateLocalBackup;
 
@@ -106,6 +111,19 @@ public partial class MainWindow : Window
         KeepBackupsComboBox.SelectedIndex = idx >= 0 ? idx : 2;
     }
 
+    private void InitializeKeepArchiveCombo()
+    {
+        KeepArchiveComboBox.Items.Clear();
+        var options = new[] { 1, 2, 3, 5 };
+        foreach (var count in options)
+        {
+            KeepArchiveComboBox.Items.Add(new ComboBoxItem { Content = count.ToString(), Tag = count });
+        }
+
+        var idx = Array.IndexOf(options, _settings.KeepArchivedSnapshots);
+        KeepArchiveComboBox.SelectedIndex = idx >= 0 ? idx : 0;
+    }
+
     private void ApplyLocalization()
     {
         AppSubtitleText.Text = _loc.Get("AppSubtitle");
@@ -127,6 +145,10 @@ public partial class MainWindow : Window
         PublishButton.Content = _loc.Get("BtnPublish");
         ImportButton.Content = _loc.Get("BtnImport");
         CancelButton.Content = _loc.Get("BtnCancel");
+        QuickFoldersTitleText.Text = _loc.Get("QuickFoldersTitle");
+        OpenBackupsFolderButton.Content = _loc.Get("BtnOpenBackups");
+        OpenWorldsFolderButton.Content = _loc.Get("BtnOpenWorlds");
+        OpenOneDriveButton.Content = _loc.Get("BtnOpenOneDrive");
         ViewLogButton.Content = _loc.Get("BtnViewLog");
         PageLogTitleText.Text = _loc.Get("PageLogTitle");
         PageLogSubtitleText.Text = _loc.Get("PageLogSubtitle");
@@ -147,6 +169,9 @@ public partial class MainWindow : Window
         CloudCardDescText.Text = _loc.Get("CloudCardDesc");
         RemoteLabelText.Text = _loc.Get("RemoteLabel");
         CloudWorldNameLabelText.Text = _loc.Get("CloudWorldNameLabel");
+        DeviceNameLabelText.Text = _loc.Get("DeviceNameLabel");
+        ArchiveImportedCheckBox.Content = _loc.Get("CheckArchiveImported");
+        KeepArchiveLabelText.Text = _loc.Get("KeepArchiveLabel");
         ConnectCloudButton.Content = _loc.Get("BtnConnectOneDrive");
         CheckCloudButton.Content = _loc.Get("BtnCheckConn");
         WorldCardTitleText.Text = _loc.Get("WorldCardTitle");
@@ -403,11 +428,23 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnKeepArchiveChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isInitializing) return;
+        if (KeepArchiveComboBox.SelectedItem is ComboBoxItem item && item.Tag is int count)
+        {
+            _settings.KeepArchivedSnapshots = count;
+            _settingsService.Save(_settings);
+        }
+    }
+
     private void OnSettingsFieldChanged(object sender, RoutedEventArgs e)
     {
         if (_isInitializing) return;
         _settings.RemoteName = string.IsNullOrWhiteSpace(RemoteNameBox.Text) ? "onedrive" : RemoteNameBox.Text.Trim();
         _settings.CloudWorldName = CloudWorldNameBox.Text.Trim();
+        _settings.DeviceName = string.IsNullOrWhiteSpace(DeviceNameBox.Text) ? Environment.MachineName : DeviceNameBox.Text.Trim();
+        _settings.ArchiveImportedSnapshots = ArchiveImportedCheckBox.IsChecked ?? true;
         _settings.CreateLocalBackup = CreateBackupCheckBox.IsChecked ?? true;
         _cloudProvider.SetRemoteName(_settings.RemoteName);
         _settingsService.Save(_settings);
@@ -442,6 +479,43 @@ public partial class MainWindow : Window
     private void OnOpenRepoClick(object sender, RoutedEventArgs e) => OpenUrl(RepoUrl);
     private void OnOpenReleasesClick(object sender, RoutedEventArgs e) => OpenUrl(ReleasesUrl);
     private void OnOpenIssuesClick(object sender, RoutedEventArgs e) => OpenUrl(IssuesUrl);
+    private void OnOpenOneDriveClick(object sender, RoutedEventArgs e) => OpenUrl(OneDriveWebUrl);
+
+    private void OnOpenBackupsFolderClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var worldBackups = !string.IsNullOrWhiteSpace(_settings.CloudWorldName)
+                ? Path.Combine(_settings.BackupsRoot, _settings.CloudWorldName.Trim())
+                : _settings.BackupsRoot;
+            var target = Directory.Exists(worldBackups) ? worldBackups : _settings.BackupsRoot;
+            Directory.CreateDirectory(target);
+            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{target}\"") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            AppendLog($"[ERROR] Could not open backups folder: {ex.Message}");
+        }
+    }
+
+    private void OnOpenWorldsFolderClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var worldsRoot = _worldDiscovery.FindWorldsRootDirectory(_settings.SelectedWorldPath);
+            if (string.IsNullOrWhiteSpace(worldsRoot))
+            {
+                AppendLog("[Discovery] Warning: Minecraft Bedrock worlds folder was not found.");
+                MessageBox.Show(this, _loc.Get("ActiveWorldNone"), "WMSync", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{worldsRoot}\"") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            AppendLog($"[ERROR] Could not open Minecraft worlds folder: {ex.Message}");
+        }
+    }
 
     private static void OpenUrl(string url)
     {
@@ -455,7 +529,35 @@ public partial class MainWindow : Window
         => await RunOperationAsync("Publish", ct => _syncService.PublishAsync(_settings, _cloudProvider, _logProgress, ct));
 
     private async void OnImportClick(object sender, RoutedEventArgs e)
-        => await RunOperationAsync("Import", ct => _syncService.ImportAsync(_settings, _cloudProvider, _logProgress, ct));
+        => await RunOperationAsync("Import", async ct =>
+        {
+            var snapshots = await _syncService.ListRemoteSnapshotsAsync(_settings, _cloudProvider, ct);
+            var otherDevices = snapshots.Where(s => !s.IsCurrentDevice).ToList();
+
+            if (otherDevices.Count > 1)
+            {
+                RemoteSnapshotInfo? chosen = null;
+                Dispatcher.Invoke(() =>
+                {
+                    var picker = new SnapshotPickerWindow(otherDevices, _loc) { Owner = this };
+                    if (picker.ShowDialog() == true)
+                    {
+                        chosen = picker.SelectedSnapshot;
+                    }
+                });
+
+                if (chosen is null)
+                {
+                    throw new OperationCanceledException("Snapshot selection cancelled.");
+                }
+
+                await _syncService.ImportAsync(_settings, _cloudProvider, _logProgress, ct, chosen.McworldName);
+            }
+            else
+            {
+                await _syncService.ImportAsync(_settings, _cloudProvider, _logProgress, ct);
+            }
+        });
 
     private void OnCancelOperationClick(object sender, RoutedEventArgs e)
     {

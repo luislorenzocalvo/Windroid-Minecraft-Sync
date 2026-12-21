@@ -41,6 +41,46 @@ public sealed class WorldDiscoveryService
         return File.Exists(iconPath) ? iconPath : null;
     }
 
+    public string? FindWorldsRootDirectory(string? selectedWorldPath)
+    {
+        if (!string.IsNullOrWhiteSpace(selectedWorldPath))
+        {
+            var trimmed = selectedWorldPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var parent = Path.GetDirectoryName(trimmed);
+            if (!string.IsNullOrWhiteSpace(parent) && Directory.Exists(parent))
+            {
+                return parent;
+            }
+        }
+
+        // 1. Standard GDK / newer Bedrock Launcher location
+        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        var gdkUsersDir = Path.Combine(appData, "Minecraft Bedrock", "Users");
+        if (Directory.Exists(gdkUsersDir))
+        {
+            foreach (var userDir in Directory.GetDirectories(gdkUsersDir))
+            {
+                var worldsDir = Path.Combine(userDir, "games", "com.mojang", "minecraftWorlds");
+                if (Directory.Exists(worldsDir))
+                {
+                    return worldsDir;
+                }
+            }
+        }
+
+        // 2. Legacy UWP location
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var uwpWorldsDir = Path.Combine(
+            localAppData,
+            "Packages",
+            "Microsoft.MinecraftUWP_8wekyb3d8bbwe",
+            "LocalState",
+            "games",
+            "com.mojang",
+            "minecraftWorlds");
+        return Directory.Exists(uwpWorldsDir) ? uwpWorldsDir : null;
+    }
+
     public IReadOnlyList<DiscoveredWorld> DiscoverWorlds()
     {
         var results = new List<DiscoveredWorld>();

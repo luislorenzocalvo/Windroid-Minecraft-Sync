@@ -34,6 +34,8 @@ public sealed class SettingsService
             var json = File.ReadAllText(_settingsPath);
             var settings = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? new AppSettings();
 
+            var needsSave = false;
+
             // Migrate old default BackupsRoot out of OneDrive Known Folder Move (OneDrive locks .pending_* folders).
             if (!string.IsNullOrWhiteSpace(settings.BackupsRoot) &&
                 settings.BackupsRoot.Contains("OneDrive", StringComparison.OrdinalIgnoreCase) &&
@@ -41,6 +43,29 @@ public sealed class SettingsService
                     .EndsWith("MinecraftBackups", StringComparison.OrdinalIgnoreCase))
             {
                 settings.BackupsRoot = AppSettings.DefaultBackupsRoot;
+                needsSave = true;
+            }
+
+            if (string.IsNullOrWhiteSpace(settings.DeviceId))
+            {
+                settings.DeviceId = Guid.NewGuid().ToString("N")[..12];
+                needsSave = true;
+            }
+
+            if (string.IsNullOrWhiteSpace(settings.DeviceName))
+            {
+                settings.DeviceName = Environment.MachineName;
+                needsSave = true;
+            }
+
+            if (settings.KeepArchivedSnapshots < 1)
+            {
+                settings.KeepArchivedSnapshots = 1;
+                needsSave = true;
+            }
+
+            if (needsSave)
+            {
                 Save(settings);
             }
 

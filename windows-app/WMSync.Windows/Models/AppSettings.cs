@@ -18,5 +18,9 @@ public sealed class AppSettings
     public string BackupsRoot { get; set; } = DefaultBackupsRoot;
     public int KeepLocalBackups { get; set; } = 3;
     public bool CreateLocalBackup { get; set; } = true;
+    public bool ArchiveImportedSnapshots { get; set; } = true;
+    public int KeepArchivedSnapshots { get; set; } = 1;
+    public string DeviceId { get; set; } = string.Empty;
+    public string DeviceName { get; set; } = Environment.MachineName;
     public string Language { get; set; } = "auto";
 }

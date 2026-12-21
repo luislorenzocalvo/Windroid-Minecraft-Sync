@@ -11,7 +11,22 @@ public sealed record WorldManifest(
     [property: JsonPropertyName("created_at")] string CreatedAt,
     [property: JsonPropertyName("platform")] string Platform,
     [property: JsonPropertyName("world")] WorldMetadata World,
-    [property: JsonPropertyName("snapshot")] SnapshotInfo Snapshot
+    [property: JsonPropertyName("snapshot")] SnapshotInfo Snapshot,
+    [property: JsonPropertyName("device_id")] string? DeviceId = null,
+    [property: JsonPropertyName("device_name")] string? DeviceName = null
+);
+
+public sealed record RemoteSnapshotInfo(
+    string McworldName,
+    string ManifestName,
+    string ReadyName,
+    string Platform,
+    string? DeviceId,
+    string? DeviceName,
+    string CreatedAt,
+    DateTimeOffset ModifiedAt,
+    long SizeBytes,
+    bool IsCurrentDevice
 );
 
 public sealed record WorldMetadata(

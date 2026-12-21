@@ -312,6 +312,46 @@
                                              Background="{StaticResource SurfaceInsetBrush}"
                                              BorderThickness="0" />
                             </DockPanel>
+                            <Border BorderBrush="{StaticResource BorderDarkBrush}" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="0,12,0,0">
+                                <StackPanel>
+                                    <TextBlock x:Name="QuickFoldersTitleText"
+                                               Text="Quick Folders"
+                                               Foreground="{StaticResource TextMutedBrush}"
+                                               FontSize="11"
+                                               FontWeight="Bold"
+                                               Margin="0,0,0,8" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="10" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="10" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Button x:Name="OpenBackupsFolderButton"
+                                                Grid.Column="0"
+                                                Content="Open Backups"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                FontSize="12"
+                                                Padding="10,7"
+                                                Click="OnOpenBackupsFolderClick" />
+                                        <Button x:Name="OpenWorldsFolderButton"
+                                                Grid.Column="2"
+                                                Content="Open Worlds Folder"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                FontSize="12"
+                                                Padding="10,7"
+                                                Click="OnOpenWorldsFolderClick" />
+                                        <Button x:Name="OpenOneDriveButton"
+                                                Grid.Column="4"
+                                                Content="Open OneDrive"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                FontSize="12"
+                                                Padding="10,7"
+                                                Click="OnOpenOneDriveClick" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
                     </Border>
 
@@ -421,6 +461,43 @@
                                     <TextBox x:Name="CloudWorldNameBox" Style="{StaticResource InputTextBoxStyle}" TextChanged="OnSettingsFieldChanged" />
                                 </StackPanel>
                             </Grid>
+
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="170" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock x:Name="DeviceNameLabelText" Text="This Device Name" Foreground="{StaticResource TextMutedBrush}" FontSize="11" Margin="0,0,0,4" />
+                                    <TextBox x:Name="DeviceNameBox" Style="{StaticResource InputTextBoxStyle}" TextChanged="OnSettingsFieldChanged" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" VerticalAlignment="Bottom" Margin="0,0,0,6">
+                                    <TextBlock x:Name="DeviceIdText" Text="ID: -" Foreground="{StaticResource TextMutedBrush}" FontFamily="Consolas" FontSize="11" />
+                                </StackPanel>
+                            </Grid>
+
+                            <DockPanel Margin="0,0,0,12">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock x:Name="KeepArchiveLabelText"
+                                               Text="Archived Snapshots to Keep"
+                                               Foreground="{StaticResource TextMutedBrush}"
+                                               FontSize="12"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,8,0" />
+                                    <ComboBox x:Name="KeepArchiveComboBox"
+                                              Width="72"
+                                              Style="{StaticResource DarkComboBoxStyle}"
+                                              SelectionChanged="OnKeepArchiveChanged" />
+                                </StackPanel>
+                                <CheckBox x:Name="ArchiveImportedCheckBox"
+                                          Content="Archive imported snapshots in cloud (archive/)"
+                                          Foreground="{StaticResource TextMutedBrush}"
+                                          FontSize="12"
+                                          VerticalAlignment="Center"
+                                          Checked="OnSettingsFieldChanged"
+                                          Unchecked="OnSettingsFieldChanged" />
+                            </DockPanel>
 
                             <StackPanel Orientation="Horizontal">
                                 <Button x:Name="ConnectCloudButton"
