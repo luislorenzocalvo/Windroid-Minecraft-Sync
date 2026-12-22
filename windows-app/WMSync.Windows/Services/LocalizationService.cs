@@ -119,7 +119,11 @@ public sealed class LocalizationService
                 ["ErrInvalidWorldName"] = "The Cloud World Name is empty or contains invalid characters.",
                 ["FixInvalidWorldName"] = "Open Settings -> Cloud Provider and enter a simple folder name without slashes, dots at the edges, or special symbols.",
                 ["ErrGeneric"] = "An unexpected error occurred during the operation.",
-                ["FixGeneric"] = "Open the Activity Log tab to review the technical details, verify your folders and internet connection, and retry."
+                ["FixGeneric"] = "Open the Activity Log tab to review the technical details, verify your folders and internet connection, and retry.",
+                ["ConfirmWorldMismatchTitle"] = "World Name Mismatch",
+                ["ConfirmWorldMismatchBody"] = "The cloud snapshot appears to be from '{0}', but your selected local world is '{1}'.\n\nDo you really want to overwrite '{1}'?",
+                ["ConfirmImportNewWorldTitle"] = "Import as New World",
+                ["ConfirmImportNewWorldBody"] = "Import '{0}' from the cloud as a new local Minecraft world folder?\n\nYour existing worlds will not be modified."
             },
             ["es"] = new()
             {
@@ -217,7 +221,11 @@ public sealed class LocalizationService
                 ["ErrInvalidWorldName"] = "El nombre del mundo en la nube está vacío o tiene caracteres no válidos.",
                 ["FixInvalidWorldName"] = "Ve a Configuración -> Proveedor en la nube y usa un nombre simple sin barras, puntos al inicio/final ni símbolos raros.",
                 ["ErrGeneric"] = "Ha ocurrido un error inesperado durante la operación.",
-                ["FixGeneric"] = "Abre la pestaña Registro / Consola para ver el detalle técnico, revisa tus carpetas/conexión y vuelve a intentarlo."
+                ["FixGeneric"] = "Abre la pestaña Registro / Consola para ver el detalle técnico, revisa tus carpetas/conexión y vuelve a intentarlo.",
+                ["ConfirmWorldMismatchTitle"] = "El nombre del mundo no coincide",
+                ["ConfirmWorldMismatchBody"] = "El snapshot en la nube parece ser de '{0}', pero tienes seleccionado el mundo local '{1}'.\n\n¿Seguro que quieres sobrescribir '{1}'?",
+                ["ConfirmImportNewWorldTitle"] = "Importar como mundo nuevo",
+                ["ConfirmImportNewWorldBody"] = "¿Importar '{0}' desde la nube como una nueva carpeta de mundo local de Minecraft?\n\nTus mundos existentes no se modificarán."
             },
             ["pt"] = new()
             {
@@ -315,7 +323,11 @@ public sealed class LocalizationService
                 ["ErrInvalidWorldName"] = "O nome do mundo na nuvem está vazio ou contém caracteres inválidos.",
                 ["FixInvalidWorldName"] = "Use um nome simples sem barras ou símbolos especiais em Configurações.",
                 ["ErrGeneric"] = "Ocorreu um erro inesperado durante a operação.",
-                ["FixGeneric"] = "Abra a aba Registro / Console para ver os detalhes técnicos e tente novamente."
+                ["FixGeneric"] = "Abra a aba Registro / Console para ver os detalhes técnicos e tente novamente.",
+                ["ConfirmWorldMismatchTitle"] = "Nome do mundo diferente",
+                ["ConfirmWorldMismatchBody"] = "O snapshot na nuvem parece ser de '{0}', mas seu mundo local selecionado é '{1}'.\n\nDeseja realmente sobrescrever '{1}'?",
+                ["ConfirmImportNewWorldTitle"] = "Importar como novo mundo",
+                ["ConfirmImportNewWorldBody"] = "Importar '{0}' da nuvem como uma nova pasta de mundo local do Minecraft?\n\nSeus mundos existentes não serão alterados."
             },
             ["it"] = new()
             {
@@ -413,7 +425,11 @@ public sealed class LocalizationService
                 ["ErrInvalidWorldName"] = "Il nome del mondo nel cloud è vuoto o contiene caratteri non validi.",
                 ["FixInvalidWorldName"] = "Usa un nome semplice senza barre o simboli speciali nelle Impostazioni.",
                 ["ErrGeneric"] = "Si è verificato un errore imprevisto durante l'operazione.",
-                ["FixGeneric"] = "Apri la scheda Registro / Console per i dettagli tecnici e riprova."
+                ["FixGeneric"] = "Apri la scheda Registro / Console per i dettagli tecnici e riprova.",
+                ["ConfirmWorldMismatchTitle"] = "Nome del mondo diverso",
+                ["ConfirmWorldMismatchBody"] = "Lo snapshot nel cloud sembra essere di '{0}', ma il mondo locale selezionato è '{1}'.\n\nVuoi davvero sovrascrivere '{1}'?",
+                ["ConfirmImportNewWorldTitle"] = "Importa come nuovo mondo",
+                ["ConfirmImportNewWorldBody"] = "Importare '{0}' dal cloud come una nuova cartella mondo locale di Minecraft?\n\nI tuoi mondi esistenti non verranno modificati."
             },
             ["ru"] = new()
             {
@@ -511,7 +527,11 @@ public sealed class LocalizationService
                 ["ErrInvalidWorldName"] = "Имя мира в облаке пусто или содержит недопустимые символы.",
                 ["FixInvalidWorldName"] = "Укажите простое имя папки без слешей и спецсимволов в Настройках.",
                 ["ErrGeneric"] = "Во время операции произошла непредвиденная ошибка.",
-                ["FixGeneric"] = "Откройте вкладку Журнал / Консоль для просмотра технических деталей и повторите попытку."
+                ["FixGeneric"] = "Откройте вкладку Журнал / Консоль для просмотра технических деталей и повторите попытку.",
+                ["ConfirmWorldMismatchTitle"] = "Несовпадение имени мира",
+                ["ConfirmWorldMismatchBody"] = "Снимок в облаке относится к миру '{0}', но выбран локальный мир '{1}'.\n\nВы действительно хотите перезаписать '{1}'?",
+                ["ConfirmImportNewWorldTitle"] = "Импорт как новый мир",
+                ["ConfirmImportNewWorldBody"] = "Импортировать '{0}' из облака как новую локальную папку мира Minecraft?\n\nСуществующие миры не будут изменены."
             },
             ["zh"] = new()
             {
@@ -609,7 +629,11 @@ public sealed class LocalizationService
                 ["ErrInvalidWorldName"] = "云端世界名称为空或包含无效字符。",
                 ["FixInvalidWorldName"] = "请在设置中输入不含斜杠或特殊符号的简单文件夹名称。",
                 ["ErrGeneric"] = "操作过程中发生意外错误。",
-                ["FixGeneric"] = "请打开“日志 / 控制台”查看技术详情，检查文件夹和网络后重试。"
+                ["FixGeneric"] = "请打开“日志 / 控制台”查看技术详情，检查文件夹和网络后重试。",
+                ["ConfirmWorldMismatchTitle"] = "世界名称不匹配",
+                ["ConfirmWorldMismatchBody"] = "云端快照似乎来自 '{0}'，但当前选择的本地世界是 '{1}'。\n\n确定要覆盖 '{1}' 吗？",
+                ["ConfirmImportNewWorldTitle"] = "导入为新世界",
+                ["ConfirmImportNewWorldBody"] = "要将云端的 '{0}' 导入为新的本地 Minecraft 世界文件夹吗？\n\n现有世界不会被修改。"
             },
             ["ja"] = new()
             {
@@ -707,7 +731,11 @@ public sealed class LocalizationService
                 ["ErrInvalidWorldName"] = "クラウド上のワールド名が空か、無効な文字を含んでいます。",
                 ["FixInvalidWorldName"] = "設定でスラッシュや特殊記号を含まない単純なフォルダ名を入力してください。",
                 ["ErrGeneric"] = "操作中に予期しないエラーが発生しました。",
-                ["FixGeneric"] = "「ログ / コンソール」タブで技術詳細を確認し、フォルダと通信環境を見直してください。"
+                ["FixGeneric"] = "「ログ / コンソール」タブで技術詳細を確認し、フォルダと通信環境を見直してください。",
+                ["ConfirmWorldMismatchTitle"] = "ワールド名の不一致",
+                ["ConfirmWorldMismatchBody"] = "クラウドのスナップショットは '{0}' のようですが、選択中のローカルワールドは '{1}' です。\n\n本当に '{1}' を上書きしますか？",
+                ["ConfirmImportNewWorldTitle"] = "新しいワールドとしてインポート",
+                ["ConfirmImportNewWorldBody"] = "クラウドの '{0}' を新しいローカル Minecraft ワールドフォルダとしてインポートしますか？\n\n既存のワールドは変更されません。"
             }
         };
 

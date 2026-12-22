@@ -41,6 +41,24 @@ public sealed class FakeCloudStorageProvider : ICloudStorageProvider
         return Task.CompletedTask;
     }
 
+    public Task<IReadOnlyList<string>> ListRemoteDirectoriesAsync(string remoteFolder, CancellationToken cancellationToken = default)
+    {
+        var dir = Resolve(remoteFolder);
+        if (!Directory.Exists(dir))
+        {
+            return Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
+        }
+
+        var dirs = Directory.GetDirectories(dir)
+            .Select(Path.GetFileName)
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Select(name => name!)
+            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        return Task.FromResult<IReadOnlyList<string>>(dirs);
+    }
+
     public Task<IReadOnlyList<RemoteFileEntry>> ListRemoteFilesAsync(string remoteFolder, CancellationToken cancellationToken = default)
     {
         var dir = Resolve(remoteFolder);

@@ -350,6 +350,35 @@ public sealed partial class WorldPackageService
         }
     }
 
+    public void ExtractMcworldToNewFolder(string archivePath, string destinationWorld, string stamp)
+    {
+        var parent = Path.GetDirectoryName(destinationWorld)
+            ?? throw new InvalidOperationException("Invalid destination world path.");
+        if (Directory.Exists(destinationWorld))
+        {
+            throw new IOException($"Destination world folder already exists: {destinationWorld}");
+        }
+
+        Directory.CreateDirectory(parent);
+        var stageRoot = Path.Combine(parent, $".minecraft_import_new_{stamp}");
+        var extractRoot = Path.Combine(stageRoot, "extracted");
+        var stageWorld = Path.Combine(stageRoot, "validated_world");
+        Directory.CreateDirectory(extractRoot);
+
+        try
+        {
+            ZipFile.ExtractToDirectory(archivePath, extractRoot);
+            var sourceRoot = FindWorldRoot(extractRoot);
+            CopyWorldVerified(sourceRoot, stageWorld);
+            MoveDirectoryWithRetry(stageWorld, destinationWorld);
+            AssertWorldValid(destinationWorld);
+        }
+        finally
+        {
+            try { DeleteDirectoryForce(stageRoot); } catch { }
+        }
+    }
+
     public int PruneOldBackups(string backupsDir, int keep)
     {
         if (!Directory.Exists(backupsDir))

@@ -26,12 +26,15 @@ public sealed record RemoteSnapshotInfo(
     string CreatedAt,
     DateTimeOffset ModifiedAt,
     long SizeBytes,
-    bool IsCurrentDevice
+    bool IsCurrentDevice,
+    string CloudWorldName = "",
+    string? WorldDisplayName = null
 );
 
 public sealed record WorldMetadata(
     [property: JsonPropertyName("name")] string Name,
-    [property: JsonPropertyName("folder_name")] string FolderName
+    [property: JsonPropertyName("folder_name")] string FolderName,
+    [property: JsonPropertyName("display_name")] string? DisplayName = null
 );
 
 public sealed record SnapshotInfo(

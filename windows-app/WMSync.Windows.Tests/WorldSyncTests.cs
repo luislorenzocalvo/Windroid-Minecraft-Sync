@@ -488,6 +488,113 @@ public sealed class WorldSyncTests : IDisposable
         Assert.Contains("integridad", pkg.Summary, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public void WorldNameHelper_ResolvesDistinctCloudNamesForDuplicateDisplayNames()
+    {
+        var worldA = Path.Combine(_root, "worlds", "AlphaFolder1");
+        var worldB = Path.Combine(_root, "worlds", "BravoFolder2");
+        var discovered = new List<DiscoveredWorld>
+        {
+            new("My World", "AlphaFolder1", worldA, null),
+            new("My World", "BravoFolder2", worldB, null)
+        };
+
+        var settings = new AppSettings();
+        var nameA = WorldNameHelper.ResolveCloudWorldName(settings, worldA, "My World", discovered);
+        var nameB = WorldNameHelper.ResolveCloudWorldName(settings, worldB, "My World", discovered);
+
+        Assert.NotEqual(nameA, nameB);
+        Assert.StartsWith("My World_", nameA);
+        Assert.StartsWith("My World_", nameB);
+
+        // Existing mapping must be preserved on subsequent calls.
+        settings.WorldCloudMappings[worldA] = "CustomLinkedA";
+        Assert.Equal("CustomLinkedA", WorldNameHelper.ResolveCloudWorldName(settings, worldA, "My World", discovered));
+    }
+
+    [Fact]
+    public async Task Publish_TwoDifferentWorldsFromSameDevice_DoNotOverwriteEachOther()
+    {
+        var worldADir = Path.Combine(_root, "worlds", "WorldAFolder");
+        var worldBDir = Path.Combine(_root, "worlds", "WorldBFolder");
+        CreateWorldFiles(worldADir, "Survival Alpha");
+        CreateWorldFiles(worldBDir, "Creative Beta");
+
+        var settingsA = new AppSettings
+        {
+            SelectedWorldPath = worldADir,
+            CloudWorldName = "Survival Alpha",
+            BackupsRoot = _backupsRoot,
+            CreateLocalBackup = true,
+            DeviceId = "win-same-pc",
+            DeviceName = "PC-Main"
+        };
+        var settingsB = new AppSettings
+        {
+            SelectedWorldPath = worldBDir,
+            CloudWorldName = "Creative Beta",
+            BackupsRoot = _backupsRoot,
+            CreateLocalBackup = true,
+            DeviceId = "win-same-pc",
+            DeviceName = "PC-Main"
+        };
+
+        await _sync.PublishAsync(settingsA, _cloud, _nullLog);
+        await _sync.PublishAsync(settingsB, _cloud, _nullLog);
+
+        Assert.Equal(3, Directory.GetFiles(_cloud.Resolve("MinecraftSync/Survival Alpha/snapshots")).Length);
+        Assert.Equal(3, Directory.GetFiles(_cloud.Resolve("MinecraftSync/Creative Beta/snapshots")).Length);
+        Assert.Single(Directory.GetDirectories(Path.Combine(_backupsRoot, "Survival Alpha", "initial")));
+        Assert.Single(Directory.GetDirectories(Path.Combine(_backupsRoot, "Creative Beta", "initial")));
+    }
+
+    [Fact]
+    public async Task ListCloudWorlds_And_ImportAsNewWorld_CreatesAndLinksNewWorldWithoutTouchingExisting()
+    {
+        var worldsRoot = Path.Combine(_root, "worlds");
+        var pkgA = CreateMcworldArchive("remote_other.mcworld", "REMOTE_OTHER_WORLD");
+        var shaA = _pkg.ComputeSha256(pkgA);
+        var sizeA = new FileInfo(pkgA).Length;
+
+        var cloudDir = _cloud.Resolve("MinecraftSync/RemoteAdventure/snapshots");
+        Directory.CreateDirectory(cloudDir);
+        File.Copy(pkgA, Path.Combine(cloudDir, "remote_other.mcworld"), overwrite: true);
+        File.WriteAllText(
+            Path.Combine(cloudDir, "remote_other.mcworld.manifest.json"),
+            JsonSerializer.Serialize(new WorldManifest(
+                1,
+                "android_export",
+                "2026-12-22T12:00:00Z",
+                "android",
+                new WorldMetadata("RemoteAdventure", "androidFolder", "Remote Adventure"),
+                new SnapshotInfo("remote_other.mcworld", sizeA, shaA),
+                "android-dev-9",
+                "Phone")));
+        File.WriteAllText(
+            Path.Combine(cloudDir, "remote_other.mcworld.READY"),
+            JsonSerializer.Serialize(new ReadyMarker(
+                "READY",
+                1,
+                "remote_other.mcworld",
+                shaA,
+                "remote_other.mcworld.manifest.json",
+                "2026-12-22T12:00:00Z")));
+
+        var settings = CreateSettings(worldName: "MyWorld", deviceId: "win-pc-1");
+        var cloudWorlds = await _sync.ListCloudWorldsAsync(_cloud);
+        Assert.Contains("RemoteAdventure", cloudWorlds);
+
+        var allSnaps = await _sync.ListAllRemoteSnapshotsAsync(settings, _cloud);
+        var target = Assert.Single(allSnaps, s => s.CloudWorldName == "RemoteAdventure");
+        Assert.Equal("Remote Adventure", target.WorldDisplayName);
+
+        var newPath = await _sync.ImportAsNewWorldAsync(settings, _cloud, target.CloudWorldName, worldsRoot, _nullLog, targetMcworldName: target.McworldName);
+        Assert.True(Directory.Exists(newPath));
+        Assert.Equal("REMOTE_OTHER_WORLD", File.ReadAllText(Path.Combine(newPath, "level.dat")));
+        Assert.Equal("WORLD_ACTIVE", File.ReadAllText(Path.Combine(_worldDir, "level.dat")));
+        Assert.Equal("RemoteAdventure", settings.WorldCloudMappings[WorldNameHelper.NormalizeWorldPath(newPath)]);
+    }
+
     private static void ForceDeleteDirectory(string path)
     {
         if (!Directory.Exists(path)) return;

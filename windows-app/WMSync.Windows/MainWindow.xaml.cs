@@ -42,6 +42,7 @@ public partial class MainWindow : Window
     private bool _isInitializing = true;
     private bool _isBusy;
     private bool _isCloudConnected;
+    private List<DiscoveredWorld> _discoveredWorlds = [];
     private CancellationTokenSource? _operationCts;
     private readonly DispatcherTimer _minecraftPollTimer;
 
@@ -244,12 +245,38 @@ public partial class MainWindow : Window
     private void OnNavContactClick(object sender, RoutedEventArgs e) => ShowPage(4);
     private void OnViewLogClick(object sender, RoutedEventArgs e) => ShowPage(2);
 
+    private void SyncCloudWorldNameForSelectedWorld(string? worldPath, string? displayName = null)
+    {
+        if (string.IsNullOrWhiteSpace(worldPath))
+        {
+            return;
+        }
+
+        var name = string.IsNullOrWhiteSpace(displayName)
+            ? WorldDiscoveryService.GetWorldDisplayName(worldPath)
+            : displayName;
+        var resolved = WorldNameHelper.ResolveCloudWorldName(_settings, worldPath, name, _discoveredWorlds);
+        _settings.CloudWorldName = resolved;
+
+        var prevInit = _isInitializing;
+        _isInitializing = true;
+        try
+        {
+            CloudWorldNameBox.Text = resolved;
+        }
+        finally
+        {
+            _isInitializing = prevInit;
+        }
+    }
+
     private void DetectWorlds()
     {
         _isInitializing = true;
         try
         {
             var worlds = _worldDiscovery.DiscoverWorlds().ToList();
+            _discoveredWorlds = worlds;
             WorldsComboBox.Items.Clear();
 
             foreach (var w in worlds)
@@ -267,19 +294,24 @@ public partial class MainWindow : Window
                 {
                     WorldsComboBox.SelectedIndex = matchingIndex;
                     WorldPathText.Text = worlds[matchingIndex].FolderPath;
-                    AppendLog($"[Discovery] Found {worlds.Count} world(s). Active: {worlds[matchingIndex].DisplayName}");
+                    SyncCloudWorldNameForSelectedWorld(worlds[matchingIndex].FolderPath, worlds[matchingIndex].DisplayName);
+                    _settingsService.Save(_settings);
+                    AppendLog($"[Discovery] Found {worlds.Count} world(s). Active: {worlds[matchingIndex].DisplayName} (cloud: {_settings.CloudWorldName})");
                     return;
                 }
 
                 var customDisplay = WorldDiscoveryService.GetWorldDisplayName(_settings.SelectedWorldPath);
                 var customThumb = LoadWorldThumbnail(WorldDiscoveryService.GetWorldIconPath(_settings.SelectedWorldPath));
+                var label = string.IsNullOrWhiteSpace(customDisplay) ? _loc.Get("ActiveWorldCustom") : customDisplay;
                 WorldsComboBox.Items.Add(new WorldListItem(
-                    string.IsNullOrWhiteSpace(customDisplay) ? _loc.Get("ActiveWorldCustom") : customDisplay,
+                    label,
                     _settings.SelectedWorldPath,
                     customThumb,
                     customThumb is not null));
                 WorldsComboBox.SelectedIndex = WorldsComboBox.Items.Count - 1;
                 WorldPathText.Text = _settings.SelectedWorldPath;
+                SyncCloudWorldNameForSelectedWorld(_settings.SelectedWorldPath, label);
+                _settingsService.Save(_settings);
                 return;
             }
 
@@ -288,8 +320,9 @@ public partial class MainWindow : Window
                 WorldsComboBox.SelectedIndex = 0;
                 _settings.SelectedWorldPath = worlds[0].FolderPath;
                 WorldPathText.Text = worlds[0].FolderPath;
+                SyncCloudWorldNameForSelectedWorld(worlds[0].FolderPath, worlds[0].DisplayName);
                 _settingsService.Save(_settings);
-                AppendLog($"[Discovery] Found {worlds.Count} world(s). Selected: {worlds[0].DisplayName}");
+                AppendLog($"[Discovery] Found {worlds.Count} world(s). Selected: {worlds[0].DisplayName} (cloud: {_settings.CloudWorldName})");
             }
             else
             {
@@ -416,6 +449,7 @@ public partial class MainWindow : Window
         {
             _settings.SelectedWorldPath = item.FolderPath;
             WorldPathText.Text = item.FolderPath;
+            SyncCloudWorldNameForSelectedWorld(item.FolderPath, item.DisplayName);
             _settingsService.Save(_settings);
             UpdateSummaryTiles();
         }
@@ -459,6 +493,11 @@ public partial class MainWindow : Window
         if (_isInitializing) return;
         _settings.RemoteName = string.IsNullOrWhiteSpace(RemoteNameBox.Text) ? "onedrive" : RemoteNameBox.Text.Trim();
         _settings.CloudWorldName = CloudWorldNameBox.Text.Trim();
+        if (!string.IsNullOrWhiteSpace(_settings.SelectedWorldPath) && !string.IsNullOrWhiteSpace(_settings.CloudWorldName))
+        {
+            _settings.WorldCloudMappings ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            _settings.WorldCloudMappings[WorldNameHelper.NormalizeWorldPath(_settings.SelectedWorldPath)] = _settings.CloudWorldName;
+        }
         _settings.DeviceName = string.IsNullOrWhiteSpace(DeviceNameBox.Text) ? Environment.MachineName : DeviceNameBox.Text.Trim();
         _settings.ArchiveImportedSnapshots = ArchiveImportedCheckBox.IsChecked ?? true;
         _settings.CreateLocalBackup = CreateBackupCheckBox.IsChecked ?? true;
@@ -547,32 +586,115 @@ public partial class MainWindow : Window
     private async void OnImportClick(object sender, RoutedEventArgs e)
         => await RunOperationAsync("Import", async ct =>
         {
-            var snapshots = await _syncService.ListRemoteSnapshotsAsync(_settings, _cloudProvider, ct);
+            var snapshots = string.IsNullOrWhiteSpace(_settings.CloudWorldName)
+                ? []
+                : await _syncService.ListRemoteSnapshotsAsync(_settings, _cloudProvider, ct);
             var otherDevices = snapshots.Where(s => !s.IsCurrentDevice).ToList();
 
-            if (otherDevices.Count > 1)
+            if (otherDevices.Count > 0)
             {
-                RemoteSnapshotInfo? chosen = null;
+                RemoteSnapshotInfo chosen;
+                if (otherDevices.Count > 1)
+                {
+                    RemoteSnapshotInfo? picked = null;
+                    Dispatcher.Invoke(() =>
+                    {
+                        var picker = new SnapshotPickerWindow(otherDevices, _loc) { Owner = this };
+                        if (picker.ShowDialog() == true)
+                        {
+                            picked = picker.SelectedSnapshot;
+                        }
+                    });
+
+                    if (picked is null)
+                    {
+                        throw new OperationCanceledException("Snapshot selection cancelled.");
+                    }
+                    chosen = picked;
+                }
+                else
+                {
+                    chosen = otherDevices[0];
+                }
+
+                // Warn if the cloud snapshot display name does not match the selected local world.
+                if (!string.IsNullOrWhiteSpace(_settings.SelectedWorldPath) &&
+                    !string.IsNullOrWhiteSpace(chosen.WorldDisplayName))
+                {
+                    var localName = WorldDiscoveryService.GetWorldDisplayName(_settings.SelectedWorldPath);
+                    var cloudName = chosen.WorldDisplayName.Trim();
+                    if (!string.IsNullOrWhiteSpace(localName) &&
+                        !string.Equals(cloudName, localName, StringComparison.OrdinalIgnoreCase) &&
+                        !string.Equals(chosen.CloudWorldName, localName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        var confirmed = Dispatcher.Invoke(() =>
+                            MessageBox.Show(
+                                this,
+                                _loc.Format("ConfirmWorldMismatchBody", cloudName, localName),
+                                _loc.Get("ConfirmWorldMismatchTitle"),
+                                MessageBoxButton.YesNo,
+                                MessageBoxImage.Warning) == MessageBoxResult.Yes);
+                        if (!confirmed)
+                        {
+                            throw new OperationCanceledException("Import cancelled due to world mismatch.");
+                        }
+                    }
+                }
+
+                await _syncService.ImportAsync(_settings, _cloudProvider, _logProgress, ct, chosen.McworldName);
+                return;
+            }
+
+            // No ready snapshots from other devices in the current world folder: scan all cloud worlds.
+            var allSnapshots = await _syncService.ListAllRemoteSnapshotsAsync(_settings, _cloudProvider, ct);
+            var allOtherDevices = allSnapshots.Where(s => !s.IsCurrentDevice).ToList();
+            if (allOtherDevices.Count > 0)
+            {
+                RemoteSnapshotInfo? picked = null;
                 Dispatcher.Invoke(() =>
                 {
-                    var picker = new SnapshotPickerWindow(otherDevices, _loc) { Owner = this };
+                    var picker = new SnapshotPickerWindow(allOtherDevices, _loc) { Owner = this };
                     if (picker.ShowDialog() == true)
                     {
-                        chosen = picker.SelectedSnapshot;
+                        picked = picker.SelectedSnapshot;
                     }
                 });
 
-                if (chosen is null)
+                if (picked is null)
                 {
                     throw new OperationCanceledException("Snapshot selection cancelled.");
                 }
 
-                await _syncService.ImportAsync(_settings, _cloudProvider, _logProgress, ct, chosen.McworldName);
+                var confirmNew = Dispatcher.Invoke(() =>
+                    MessageBox.Show(
+                        this,
+                        _loc.Format("ConfirmImportNewWorldBody", picked.CloudWorldName),
+                        _loc.Get("ConfirmImportNewWorldTitle"),
+                        MessageBoxButton.YesNo,
+                        MessageBoxImage.Question) == MessageBoxResult.Yes);
+                if (!confirmNew)
+                {
+                    throw new OperationCanceledException("Import as new world cancelled.");
+                }
+
+                var worldsRoot = _worldDiscovery.FindWorldsRootDirectory(_settings.SelectedWorldPath)
+                    ?? throw new DirectoryNotFoundException("Could not locate the Minecraft Bedrock minecraftWorlds folder on this PC.");
+
+                await _syncService.ImportAsNewWorldAsync(
+                    _settings,
+                    _cloudProvider,
+                    picked.CloudWorldName,
+                    worldsRoot,
+                    _logProgress,
+                    ct,
+                    picked.McworldName);
+                _settingsService.Save(_settings);
+                Dispatcher.Invoke(DetectWorlds);
+                return;
             }
-            else
-            {
-                await _syncService.ImportAsync(_settings, _cloudProvider, _logProgress, ct);
-            }
+
+            // Fall back to standard ImportAsync so the user receives the normal descriptive message.
+            await _syncService.ImportAsync(_settings, _cloudProvider, _logProgress, ct);
         });
 
     private void OnCancelOperationClick(object sender, RoutedEventArgs e)

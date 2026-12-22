@@ -36,6 +36,21 @@ public sealed class SettingsService
 
             var needsSave = false;
 
+            // Ensure case-insensitive dictionary after JSON deserialization.
+            settings.WorldCloudMappings = settings.WorldCloudMappings is null
+                ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                : new Dictionary<string, string>(settings.WorldCloudMappings, StringComparer.OrdinalIgnoreCase);
+
+            // Migrate legacy single-world CloudWorldName into WorldCloudMappings.
+            if (settings.WorldCloudMappings.Count == 0 &&
+                !string.IsNullOrWhiteSpace(settings.SelectedWorldPath) &&
+                !string.IsNullOrWhiteSpace(settings.CloudWorldName))
+            {
+                var normalizedPath = WorldNameHelper.NormalizeWorldPath(settings.SelectedWorldPath);
+                settings.WorldCloudMappings[normalizedPath] = settings.CloudWorldName.Trim();
+                needsSave = true;
+            }
+
             // Migrate old default BackupsRoot out of OneDrive Known Folder Move (OneDrive locks .pending_* folders).
             if (!string.IsNullOrWhiteSpace(settings.BackupsRoot) &&
                 settings.BackupsRoot.Contains("OneDrive", StringComparison.OrdinalIgnoreCase) &&

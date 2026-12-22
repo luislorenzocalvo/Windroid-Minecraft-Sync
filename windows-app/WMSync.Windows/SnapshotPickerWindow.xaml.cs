@@ -35,9 +35,13 @@ public partial class SnapshotPickerWindow : Window
                 ? dt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")
                 : s.CreatedAt;
 
+            var worldPrefix = !string.IsNullOrWhiteSpace(s.CloudWorldName)
+                ? $"[{s.CloudWorldName}]  "
+                : string.Empty;
+
             return new SnapshotPickerItem(
                 Info: s,
-                DeviceLabel: $"{name}  (ID: {shortId})",
+                DeviceLabel: $"{worldPrefix}{name}  (ID: {shortId})",
                 PlatformBadge: s.Platform.ToUpperInvariant(),
                 MetaLabel: $"{createdText}  •  {sizeMb:F2} MB  •  {s.McworldName}");
         }).ToList();
