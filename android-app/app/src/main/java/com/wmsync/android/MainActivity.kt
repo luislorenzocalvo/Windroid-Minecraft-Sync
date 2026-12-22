@@ -89,6 +89,7 @@ import com.wmsync.android.shizuku.RealShizukuWorldAccess
 import com.wmsync.android.shizuku.ShizukuStatus
 import com.wmsync.android.shizuku.ShizukuWorldAccess
 import com.wmsync.android.sync.AppSettings
+import com.wmsync.android.sync.LocalBackupInfo
 import com.wmsync.android.sync.PendingAndroidImport
 import com.wmsync.android.sync.RemoteSnapshotInfo
 import com.wmsync.android.sync.SettingsRepository
@@ -116,6 +117,8 @@ private val TextPrimary = Color(0xFFF1F5F9)
 private val TextMuted = Color(0xFF94A3B8)
 
 private const val REPO_URL = "https://github.com/luislorenzocalvo/Windroid-Minecraft-Sync"
+private const val RELEASES_URL = "https://github.com/luislorenzocalvo/Windroid-Minecraft-Sync/releases"
+private const val ISSUES_URL = "https://github.com/luislorenzocalvo/Windroid-Minecraft-Sync/issues"
 
 data class LogEntry(val timestamp: String, val message: String, val color: Color)
 
@@ -144,7 +147,8 @@ class MainActivity : ComponentActivity() {
         shizukuAccess = RealShizukuWorldAccess(this)
         cloudProvider = RcloneAndroidCloudProvider(this, initialSettings.remoteName)
         val backupsRoot = File(getExternalFilesDir(null) ?: filesDir, "backups")
-        val workRoot = File(cacheDir, "wmsync_work")
+        // Use externalCacheDir (accessible to Shizuku's shell UID 2000), never private internal cacheDir.
+        val workRoot = File(externalCacheDir ?: getExternalFilesDir("work") ?: cacheDir, "wmsync_work")
         val importsRoot = File(externalCacheDir ?: cacheDir, "imports")
         syncService = WorldSyncService(WorldPackageService(), workRoot, backupsRoot, importsRoot)
 
@@ -221,9 +225,11 @@ private fun WMSyncAndroidApp(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
-    val loc = remember { LocalizationService() }
 
     var settings by remember { mutableStateOf(settingsRepo.load()) }
+    val loc = remember {
+        LocalizationService().apply { setLanguage(settings.language) }
+    }
     var langVersion by remember { mutableIntStateOf(0) }
     LaunchedEffect(settings.language) {
         loc.setLanguage(settings.language)
@@ -245,6 +251,9 @@ private fun WMSyncAndroidApp(
 
     var pendingImport by remember { mutableStateOf<PendingAndroidImport?>(null) }
     var pickerCandidates by remember { mutableStateOf<List<RemoteSnapshotInfo>?>(null) }
+    var conflictSnapshot by remember { mutableStateOf<RemoteSnapshotInfo?>(null) }
+    var restoreBackupsList by remember { mutableStateOf<List<LocalBackupInfo>?>(null) }
+    var showSetupWizard by remember { mutableStateOf(false) }
     val logs = remember { mutableStateListOf<LogEntry>() }
 
     fun appendLog(message: String) {
@@ -446,6 +455,178 @@ private fun WMSyncAndroidApp(
         )
     }
 
+    // Publish conflict guard modal
+    conflictSnapshot?.let { remoteSnap ->
+        AlertDialog(
+            onDismissRequest = { conflictSnapshot = null },
+            containerColor = CardDark,
+            title = { Text(loc.get("ConflictTitle"), color = AccentAmber, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    text = loc.format(
+                        "ConflictSubtitle",
+                        remoteSnap.deviceName ?: remoteSnap.platform,
+                        remoteSnap.worldDisplayName ?: settings.cloudWorldName
+                    ),
+                    color = TextPrimary,
+                    fontSize = 13.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        conflictSnapshot = null
+                        runOperation("Import") {
+                            val pending = syncService.prepareImport(
+                                settings = settings,
+                                shizuku = shizukuAccess,
+                                cloud = cloudProvider,
+                                onLog = ::appendLog,
+                                targetMcworldName = remoteSnap.mcworldName,
+                                cloudWorldNameOverride = remoteSnap.cloudWorldName
+                            )
+                            pendingImport = pending
+                            onLaunchMcworld(pending.localMcworldPath)
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = AccentDiamond)
+                ) {
+                    Text(loc.get("BtnImportFirst"), color = BgDark)
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(onClick = { conflictSnapshot = null }) {
+                        Text(loc.get("BtnCancel"), color = TextMuted)
+                    }
+                    TextButton(
+                        onClick = {
+                            conflictSnapshot = null
+                            runOperation("Publish") {
+                                syncService.publish(settings, shizukuAccess, cloudProvider, ::appendLog)
+                            }
+                        }
+                    ) {
+                        Text(loc.get("BtnPublishAnyway"), color = AccentAmber)
+                    }
+                }
+            }
+        )
+    }
+
+    // Restore local backup modal
+    restoreBackupsList?.let { backups ->
+        AlertDialog(
+            onDismissRequest = { restoreBackupsList = null },
+            containerColor = CardDark,
+            title = { Text(loc.get("RestoreTitle"), color = TextPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = if (backups.isEmpty()) loc.get("RestoreEmpty")
+                        else loc.format("RestoreSubtitle", settings.selectedWorldDisplayName.ifBlank { settings.cloudWorldName }),
+                        color = TextMuted,
+                        fontSize = 13.sp
+                    )
+                    backups.forEach { backup ->
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    restoreBackupsList = null
+                                    runOperation("Restore Backup") {
+                                        val mcworld = syncService.prepareRestoreBackup(
+                                            backup = backup,
+                                            worldName = settings.cloudWorldName.ifBlank { "World" },
+                                            onLog = ::appendLog
+                                        )
+                                        onLaunchMcworld(mcworld.absolutePath)
+                                    }
+                                },
+                            colors = CardDefaults.cardColors(containerColor = InsetDark),
+                            border = BorderStroke(1.dp, BorderDark)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(backup.name, color = TextPrimary, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                                Text(loc.get("BtnRestoreSelected"), color = AccentEmerald, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { restoreBackupsList = null }) {
+                    Text(loc.get("BtnCancel"), color = TextMuted)
+                }
+            }
+        )
+    }
+
+    // 3-step initial setup guide wizard
+    if (showSetupWizard) {
+        SetupWizardDialog(
+            loc = loc,
+            shizukuStatus = shizukuStatus,
+            isCloudConnected = isCloudConnected,
+            worlds = worlds,
+            settings = settings,
+            isBusy = isBusy,
+            onDismiss = { showSetupWizard = false },
+            onOpenShizuku = {
+                val launch = context.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
+                if (launch != null) {
+                    context.startActivity(launch)
+                } else {
+                    onOpenUrl("https://shizuku.rikka.app/")
+                }
+            },
+            onCheckShizuku = {
+                val current = shizukuAccess.getStatus()
+                shizukuStatus = current
+                when (current) {
+                    ShizukuStatus.PERMISSION_REQUIRED -> shizukuAccess.requestPermission()
+                    ShizukuStatus.READY -> refreshWorlds()
+                    ShizukuStatus.NOT_INSTALLED -> onOpenUrl("https://shizuku.rikka.app/")
+                    ShizukuStatus.SERVICE_NOT_RUNNING -> appendLog("[Shizuku] Service not running. Start Shizuku via Wireless Debugging.")
+                }
+            },
+            onConnectOneDrive = {
+                runOperation("Connect OneDrive") {
+                    cloudProvider.setRemoteName(settings.remoteName)
+                    appendLog("[Cloud] Starting OneDrive OAuth...")
+                    val ok = cloudProvider.connect { authUrl ->
+                        appendLog("[Cloud] Opening browser for Microsoft sign-in...")
+                        onOpenUrl(authUrl)
+                    }
+                    isCloudConnected = ok
+                    appendLog(if (ok) "[Cloud] OneDrive connected and verified." else "[Cloud] Connection check failed.")
+                }
+            },
+            onCheckCloud = {
+                runOperation("Check OneDrive") {
+                    cloudProvider.setRemoteName(settings.remoteName)
+                    val ok = cloudProvider.isConnected()
+                    isCloudConnected = ok
+                    appendLog(
+                        if (ok) "[Cloud] Connected via ${cloudProvider.displayName}."
+                        else "[Cloud] Remote is not connected yet."
+                    )
+                    if (!ok) {
+                        throw IllegalStateException("Cloud storage is not connected.")
+                    }
+                }
+            },
+            onSelectWorld = { entry -> selectLocalWorld(entry) },
+            onUpdateSettings = ::updateSettings
+        )
+    }
+
     Scaffold(
         containerColor = BgDark,
         bottomBar = {
@@ -555,9 +736,26 @@ private fun WMSyncAndroidApp(
                             syncService.backup(settings, shizukuAccess, ::appendLog)
                         }
                     },
+                    onOpenRestore = {
+                        restoreBackupsList = syncService.listLocalBackups(settings)
+                    },
+                    onOpenSetupWizard = { showSetupWizard = true },
                     onPublish = {
                         runOperation("Publish") {
-                            syncService.publish(settings, shizukuAccess, cloudProvider, ::appendLog)
+                            val remoteOthers = runCatching {
+                                if (settings.cloudWorldName.isNotBlank() && isCloudConnected) {
+                                    syncService.listRemoteSnapshots(settings, cloudProvider)
+                                        .filter { !it.isCurrentDevice }
+                                } else {
+                                    emptyList()
+                                }
+                            }.getOrDefault(emptyList())
+
+                            if (remoteOthers.isNotEmpty()) {
+                                conflictSnapshot = remoteOthers.first()
+                            } else {
+                                syncService.publish(settings, shizukuAccess, cloudProvider, ::appendLog)
+                            }
                         }
                     },
                     onImport = {
@@ -637,8 +835,10 @@ private fun WMSyncAndroidApp(
                 1 -> SettingsTab(
                     loc = loc,
                     settings = settings,
+                    isCloudConnected = isCloudConnected,
                     isBusy = isBusy,
                     onUpdateSettings = ::updateSettings,
+                    onOpenSetupWizard = { showSetupWizard = true },
                     onConnectOneDrive = {
                         runOperation("Connect OneDrive") {
                             cloudProvider.setRemoteName(settings.remoteName)
@@ -651,7 +851,20 @@ private fun WMSyncAndroidApp(
                             appendLog(if (ok) "[Cloud] OneDrive connected and verified." else "[Cloud] Connection check failed.")
                         }
                     },
-                    onCheckCloud = { refreshCloudStatus() }
+                    onCheckCloud = {
+                        runOperation("Check OneDrive") {
+                            cloudProvider.setRemoteName(settings.remoteName)
+                            val ok = cloudProvider.isConnected()
+                            isCloudConnected = ok
+                            appendLog(
+                                if (ok) "[Cloud] Connected via ${cloudProvider.displayName}."
+                                else "[Cloud] Remote is not connected yet."
+                            )
+                            if (!ok) {
+                                throw IllegalStateException("Cloud storage is not connected.")
+                            }
+                        }
+                    }
                 )
 
                 2 -> LogTab(
@@ -667,7 +880,10 @@ private fun WMSyncAndroidApp(
 
                 3 -> HelpTab(
                     loc = loc,
-                    onOpenRepo = { onOpenUrl(REPO_URL) }
+                    onOpenSetupWizard = { showSetupWizard = true },
+                    onOpenRepo = { onOpenUrl(REPO_URL) },
+                    onOpenReleases = { onOpenUrl(RELEASES_URL) },
+                    onReportIssue = { onOpenUrl(ISSUES_URL) }
                 )
             }
         }
@@ -691,6 +907,8 @@ private fun SyncTab(
     onSelectWorld: (AndroidWorldEntry) -> Unit,
     onRefreshWorlds: () -> Unit,
     onBackup: () -> Unit,
+    onOpenRestore: () -> Unit,
+    onOpenSetupWizard: () -> Unit,
     onPublish: () -> Unit,
     onImport: () -> Unit,
     onCancel: () -> Unit,
@@ -765,8 +983,13 @@ private fun SyncTab(
             Text(shizukuText, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         }
         Spacer(modifier = Modifier.height(8.dp))
-        OutlinedButton(onClick = onCheckShizuku, border = BorderStroke(1.dp, BorderDark)) {
-            Text(loc.get("BtnCheckShizuku"), color = TextPrimary)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onCheckShizuku, border = BorderStroke(1.dp, BorderDark)) {
+                Text(loc.get("BtnCheckShizuku"), color = TextPrimary)
+            }
+            OutlinedButton(onClick = onOpenSetupWizard, border = BorderStroke(1.dp, AccentDiamond)) {
+                Text(loc.get("BtnSetupGuide"), color = AccentDiamond)
+            }
         }
     }
 
@@ -863,6 +1086,15 @@ private fun SyncTab(
                 Text(loc.get("BtnImport"), color = BgDark, fontSize = 12.sp, maxLines = 1)
             }
         }
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = onOpenRestore,
+            enabled = !isBusy,
+            modifier = Modifier.fillMaxWidth(),
+            border = BorderStroke(1.dp, BorderDark)
+        ) {
+            Text(loc.get("BtnRestoreBackup"), color = TextPrimary, fontSize = 12.sp)
+        }
         if (isBusy) {
             Spacer(modifier = Modifier.height(10.dp))
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = AccentEmerald, trackColor = InsetDark)
@@ -899,8 +1131,10 @@ private fun SyncTab(
 private fun SettingsTab(
     loc: LocalizationService,
     settings: AppSettings,
+    isCloudConnected: Boolean,
     isBusy: Boolean,
     onUpdateSettings: (AppSettings) -> Unit,
+    onOpenSetupWizard: () -> Unit,
     onConnectOneDrive: () -> Unit,
     onCheckCloud: () -> Unit
 ) {
@@ -912,8 +1146,14 @@ private fun SettingsTab(
     SectionCard(title = loc.get("LangLabel")) {
         Box {
             OutlinedButton(onClick = { langExpanded = true }, border = BorderStroke(1.dp, BorderDark)) {
-                val activeName = LocalizationService.supportedLanguages
-                    .firstOrNull { it.code == settings.language }?.nativeName ?: "English"
+                val activeName = if (settings.language.isBlank() || settings.language.equals("auto", ignoreCase = true)) {
+                    val resolved = LocalizationService.supportedLanguages
+                        .firstOrNull { it.code == loc.currentLanguage }?.nativeName ?: "English"
+                    "${loc.get("LangAuto")} — $resolved"
+                } else {
+                    LocalizationService.supportedLanguages
+                        .firstOrNull { it.code == settings.language }?.nativeName ?: "English"
+                }
                 Text(activeName, color = TextPrimary)
             }
             DropdownMenu(
@@ -921,6 +1161,13 @@ private fun SettingsTab(
                 onDismissRequest = { langExpanded = false },
                 modifier = Modifier.background(CardDark)
             ) {
+                DropdownMenuItem(
+                    text = { Text(loc.get("LangAuto"), color = TextPrimary) },
+                    onClick = {
+                        langExpanded = false
+                        onUpdateSettings(settings.copy(language = "auto"))
+                    }
+                )
                 LocalizationService.supportedLanguages.forEach { option ->
                     DropdownMenuItem(
                         text = { Text(option.nativeName, color = TextPrimary) },
@@ -936,6 +1183,25 @@ private fun SettingsTab(
 
     // Cloud card
     SectionCard(title = loc.get("CloudCardTitle")) {
+        // Inline connection status badge right next to OneDrive settings
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(bottom = 8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(if (isCloudConnected) AccentEmerald else AccentAmber)
+            )
+            Text(
+                text = if (isCloudConnected) loc.get("CloudConnected") else loc.get("CloudNotConnected"),
+                color = if (isCloudConnected) AccentEmerald else AccentAmber,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
         OutlinedTextField(
             value = settings.remoteName,
             onValueChange = { onUpdateSettings(settings.copy(remoteName = it)) },
@@ -1002,6 +1268,14 @@ private fun SettingsTab(
                 Text(loc.get("BtnCheckConn"), color = TextPrimary)
             }
         }
+        if (isBusy) {
+            Spacer(modifier = Modifier.height(8.dp))
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = AccentDiamond, trackColor = InsetDark)
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedButton(onClick = onOpenSetupWizard, border = BorderStroke(1.dp, BorderDark)) {
+            Text(loc.get("BtnSetupGuide"), color = TextPrimary, fontSize = 12.sp)
+        }
     }
 }
 
@@ -1052,9 +1326,19 @@ private fun LogTab(
 @Composable
 private fun HelpTab(
     loc: LocalizationService,
-    onOpenRepo: () -> Unit
+    onOpenSetupWizard: () -> Unit,
+    onOpenRepo: () -> Unit,
+    onOpenReleases: () -> Unit,
+    onReportIssue: () -> Unit
 ) {
     Text(loc.get("HelpTitle"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+    Button(
+        onClick = onOpenSetupWizard,
+        modifier = Modifier.fillMaxWidth(),
+        colors = ButtonDefaults.buttonColors(containerColor = AccentDiamond)
+    ) {
+        Text(loc.get("BtnSetupGuide"), color = BgDark, fontWeight = FontWeight.SemiBold)
+    }
     SectionCard(title = loc.get("HelpShizukuTitle")) {
         Text(loc.get("HelpShizukuBody"), color = TextMuted, fontSize = 13.sp)
     }
@@ -1064,9 +1348,203 @@ private fun HelpTab(
     SectionCard(title = loc.get("HelpFoldersTitle")) {
         Text(loc.get("HelpFoldersBody"), color = TextMuted, fontSize = 13.sp)
     }
-    OutlinedButton(onClick = onOpenRepo, border = BorderStroke(1.dp, BorderDark)) {
+    OutlinedButton(
+        onClick = onOpenRepo,
+        modifier = Modifier.fillMaxWidth(),
+        border = BorderStroke(1.dp, BorderDark)
+    ) {
         Text("GitHub — Windroid-Minecraft-Sync", color = TextPrimary)
     }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(
+            onClick = onOpenReleases,
+            modifier = Modifier.weight(1f),
+            border = BorderStroke(1.dp, BorderDark)
+        ) {
+            Text(loc.get("BtnOpenReleases"), color = TextPrimary, fontSize = 12.sp)
+        }
+        Button(
+            onClick = onReportIssue,
+            modifier = Modifier.weight(1f),
+            colors = ButtonDefaults.buttonColors(containerColor = AccentAmber)
+        ) {
+            Text(loc.get("BtnReportIssue"), color = BgDark, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun SetupWizardDialog(
+    loc: LocalizationService,
+    shizukuStatus: ShizukuStatus,
+    isCloudConnected: Boolean,
+    worlds: List<AndroidWorldEntry>,
+    settings: AppSettings,
+    isBusy: Boolean,
+    onDismiss: () -> Unit,
+    onOpenShizuku: () -> Unit,
+    onCheckShizuku: () -> Unit,
+    onConnectOneDrive: () -> Unit,
+    onCheckCloud: () -> Unit,
+    onSelectWorld: (AndroidWorldEntry) -> Unit,
+    onUpdateSettings: (AppSettings) -> Unit
+) {
+    var step by remember { mutableIntStateOf(1) }
+    var worldExpanded by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = CardDark,
+        title = { Text(loc.get("WizardTitle"), color = TextPrimary, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Step $step / 3",
+                    color = AccentDiamond,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                when (step) {
+                    1 -> {
+                        Text(loc.get("WizardStep1Title"), color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                        Text(loc.get("WizardStep1Body"), color = TextMuted, fontSize = 13.sp)
+                        val shizukuLabel = when (shizukuStatus) {
+                            ShizukuStatus.READY -> loc.get("ShizukuReady")
+                            ShizukuStatus.PERMISSION_REQUIRED -> loc.get("ShizukuPermission")
+                            ShizukuStatus.SERVICE_NOT_RUNNING -> loc.get("ShizukuNotRunning")
+                            ShizukuStatus.NOT_INSTALLED -> loc.get("ShizukuNotInstalled")
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(if (shizukuStatus == ShizukuStatus.READY) AccentEmerald else AccentAmber)
+                            )
+                            Text(shizukuLabel, color = TextPrimary, fontSize = 13.sp)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = onOpenShizuku, border = BorderStroke(1.dp, BorderDark)) {
+                                Text(loc.get("BtnOpenShizuku"), color = TextPrimary, fontSize = 12.sp)
+                            }
+                            Button(
+                                onClick = onCheckShizuku,
+                                colors = ButtonDefaults.buttonColors(containerColor = AccentEmerald)
+                            ) {
+                                Text(loc.get("BtnRecheck"), color = BgDark, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                    2 -> {
+                        Text(loc.get("WizardStep2Title"), color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                        Text(loc.get("WizardStep2Body"), color = TextMuted, fontSize = 13.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(if (isCloudConnected) AccentEmerald else AccentAmber)
+                            )
+                            Text(
+                                if (isCloudConnected) loc.get("CloudConnected") else loc.get("CloudNotConnected"),
+                                color = if (isCloudConnected) AccentEmerald else AccentAmber,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = onConnectOneDrive,
+                                enabled = !isBusy,
+                                colors = ButtonDefaults.buttonColors(containerColor = AccentDiamond)
+                            ) {
+                                Text(loc.get("BtnConnectOneDrive"), color = BgDark, fontSize = 12.sp)
+                            }
+                            OutlinedButton(onClick = onCheckCloud, enabled = !isBusy, border = BorderStroke(1.dp, BorderDark)) {
+                                Text(loc.get("BtnCheckConn"), color = TextPrimary, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                    else -> {
+                        Text(loc.get("WizardStep3Title"), color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                        Text(loc.get("WizardStep3Body"), color = TextMuted, fontSize = 13.sp)
+                        Box {
+                            OutlinedButton(onClick = { worldExpanded = true }, border = BorderStroke(1.dp, BorderDark)) {
+                                Text(
+                                    settings.selectedWorldDisplayName.ifBlank { loc.get("NoWorldSelected") },
+                                    color = TextPrimary,
+                                    fontSize = 12.sp
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = worldExpanded,
+                                onDismissRequest = { worldExpanded = false },
+                                modifier = Modifier.background(CardDark)
+                            ) {
+                                worlds.forEach { entry ->
+                                    DropdownMenuItem(
+                                        text = { Text(entry.displayName, color = TextPrimary) },
+                                        onClick = {
+                                            worldExpanded = false
+                                            onSelectWorld(entry)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                        OutlinedTextField(
+                            value = settings.cloudWorldName,
+                            onValueChange = { value ->
+                                val updatedMappings = if (settings.selectedWorldFolder.isNotBlank() && value.isNotBlank()) {
+                                    settings.worldCloudMappings + (settings.selectedWorldFolder to value.trim())
+                                } else {
+                                    settings.worldCloudMappings
+                                }
+                                onUpdateSettings(settings.copy(cloudWorldName = value, worldCloudMappings = updatedMappings))
+                            },
+                            label = { Text(loc.get("CloudWorldNameLabel")) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            text = "${settings.remoteName.ifBlank { "onedrive" }}:MinecraftSync/${settings.cloudWorldName.ifBlank { "MyWorld" }}/snapshots/",
+                            color = TextMuted,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (step < 3) {
+                Button(
+                    onClick = { step++ },
+                    colors = ButtonDefaults.buttonColors(containerColor = AccentDiamond)
+                ) {
+                    Text(loc.get("BtnNext"), color = BgDark)
+                }
+            } else {
+                Button(
+                    onClick = onDismiss,
+                    colors = ButtonDefaults.buttonColors(containerColor = AccentEmerald)
+                ) {
+                    Text(loc.get("BtnFinish"), color = BgDark)
+                }
+            }
+        },
+        dismissButton = {
+            if (step > 1) {
+                TextButton(onClick = { step-- }) {
+                    Text(loc.get("BtnBack"), color = TextMuted)
+                }
+            } else {
+                TextButton(onClick = onDismiss) {
+                    Text(loc.get("BtnCancel"), color = TextMuted)
+                }
+            }
+        }
+    )
 }
 
 @Composable

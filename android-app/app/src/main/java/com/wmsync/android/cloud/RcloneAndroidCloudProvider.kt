@@ -54,11 +54,52 @@ class RcloneAndroidCloudProvider(
         runCatching { activeProcess.getAndSet(null)?.destroyForcibly() }
     }
 
+    private fun configureEnvironment(pb: ProcessBuilder) {
+        val env = pb.environment()
+        val rcloneDir = File(context.filesDir, "rclone").apply { mkdirs() }
+        env["HOME"] = context.filesDir.absolutePath
+        env["TMPDIR"] = context.cacheDir.absolutePath
+        env["XDG_CONFIG_HOME"] = rcloneDir.absolutePath
+        env["XDG_CACHE_HOME"] = context.cacheDir.absolutePath
+
+        val apexCerts = File("/apex/com.android.conscrypt/cacerts")
+        val legacyCerts = File("/system/etc/security/cacerts")
+        val certDir = when {
+            apexCerts.isDirectory && !apexCerts.list().isNullOrEmpty() -> apexCerts.absolutePath
+            legacyCerts.isDirectory && !legacyCerts.list().isNullOrEmpty() -> legacyCerts.absolutePath
+            else -> null
+        }
+        if (certDir != null) {
+            env["SSL_CERT_DIR"] = certDir
+        }
+    }
+
+    private fun extractFallbackTokenJson(output: String): String? {
+        val marker = "\"access_token\""
+        val idx = output.indexOf(marker)
+        if (idx < 0) return null
+        val start = output.lastIndexOf('{', idx)
+        if (start < 0) return null
+        var depth = 0
+        for (i in start until output.length) {
+            when (output[i]) {
+                '{' -> depth++
+                '}' -> {
+                    depth--
+                    if (depth == 0) {
+                        return output.substring(start, i + 1).trim()
+                    }
+                }
+            }
+        }
+        return null
+    }
+
     override suspend fun isConnected(): Boolean = withContext(Dispatchers.IO) {
         runCatching {
             val exe = resolveRcloneExecutable()
             if (!exe.exists() || !configFile.exists()) return@runCatching false
-            val res = runRclone(listOf("lsd", "$remoteName:"))
+            val res = runRclone(listOf("lsd", "$remoteName:", "--contimeout", "10s", "--timeout", "15s"))
             res.exitCode == 0
         }.getOrDefault(false)
     }
@@ -72,10 +113,11 @@ class RcloneAndroidCloudProvider(
         )
 
         val pb = ProcessBuilder(cmd).redirectErrorStream(true)
-        pb.environment()["HOME"] = context.filesDir.absolutePath
-        pb.environment()["TMPDIR"] = context.cacheDir.absolutePath
+        configureEnvironment(pb)
 
         val process = pb.start()
+        // Close stdin immediately so rclone never hangs waiting for terminal input.
+        runCatching { process.outputStream.close() }
         activeProcess.set(process)
         val job = coroutineContext.job
         val handle = job.invokeOnCompletion { cause ->
@@ -99,9 +141,10 @@ class RcloneAndroidCloudProvider(
                     if (!openedAuthUrl && current.contains("http://127.0.0.1:")) {
                         val match = AUTH_URL_REGEX.find(current)
                         if (match != null) {
+                            val cleanUrl = match.value.trimEnd('"', '\'', ')', ']', '.', ',')
                             openedAuthUrl = true
                             withContext(Dispatchers.Main) {
-                                onAuthUrl(match.value)
+                                onAuthUrl(cleanUrl)
                             }
                         }
                     }
@@ -122,6 +165,7 @@ class RcloneAndroidCloudProvider(
 
             val exitCode = process.waitFor()
             val tokenJson = tokenBuilder.toString().trim()
+                .ifEmpty { extractFallbackTokenJson(allOutput.toString()).orEmpty() }
             if (exitCode != 0 || tokenJson.isEmpty()) {
                 throw IllegalStateException("OneDrive authorization failed (exit $exitCode). $allOutput")
             }
@@ -130,14 +174,19 @@ class RcloneAndroidCloudProvider(
                 listOf(
                     "config", "create", remoteName, "onedrive",
                     "token=$tokenJson",
-                    "drive_type=personal"
+                    "drive_type=personal",
+                    "--non-interactive"
                 )
             )
             if (createRes.exitCode != 0) {
                 throw IllegalStateException("Failed to create rclone remote '$remoteName:': ${createRes.output}")
             }
 
-            isConnected()
+            val verifyRes = runRclone(listOf("lsd", "$remoteName:", "--contimeout", "10s", "--timeout", "15s"))
+            if (verifyRes.exitCode != 0) {
+                throw IllegalStateException("OneDrive remote created, but verification failed: ${verifyRes.output.trim()}")
+            }
+            true
         } finally {
             handle.dispose()
             activeProcess.compareAndSet(process, null)
@@ -288,10 +337,10 @@ class RcloneAndroidCloudProvider(
     private suspend fun computeRemoteSha256(fullRemotePath: String): String = withContext(Dispatchers.IO) {
         val exe = resolveRcloneExecutable()
         val pb = ProcessBuilder(exe.absolutePath, "--config", configFile.absolutePath, "cat", fullRemotePath)
-        pb.environment()["HOME"] = context.filesDir.absolutePath
-        pb.environment()["TMPDIR"] = context.cacheDir.absolutePath
+        configureEnvironment(pb)
 
         val process = pb.start()
+        runCatching { process.outputStream.close() }
         activeProcess.set(process)
         val job = coroutineContext.job
         val handle = job.invokeOnCompletion { cause ->
@@ -336,10 +385,10 @@ class RcloneAndroidCloudProvider(
         }
 
         val pb = ProcessBuilder(cmd).redirectErrorStream(true)
-        pb.environment()["HOME"] = context.filesDir.absolutePath
-        pb.environment()["TMPDIR"] = context.cacheDir.absolutePath
+        configureEnvironment(pb)
 
         val process = pb.start()
+        runCatching { process.outputStream.close() }
         activeProcess.set(process)
         val job = coroutineContext.job
         val handle = job.invokeOnCompletion { cause ->

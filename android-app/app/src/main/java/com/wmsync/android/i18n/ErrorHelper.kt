@@ -31,13 +31,19 @@ object ErrorHelper {
                 loc.get("ErrCloudFix"),
                 raw
             )
+            lower.contains("staging directory") || lower.contains("failed to create directory") ||
+                lower.contains("could not create staging") -> FriendlyError(
+                loc.get("ErrStagingSummary"),
+                loc.get("ErrStagingFix"),
+                raw
+            )
             lower.contains("sha-256") || lower.contains("size mismatch") ||
                 lower.contains("ready marker") || lower.contains(".mcworld") -> FriendlyError(
                 loc.get("ErrContractSummary"),
                 loc.get("ErrContractFix"),
                 raw
             )
-            else -> FriendlyError(raw, loc.get("SuggestedFixLabel"), raw)
+            else -> FriendlyError(raw, loc.get("ErrGenericFix"), raw)
         }
     }
 }

@@ -31,6 +31,7 @@ class WorldSyncService(
         val staging = File(workRoot, "stage_backup_$stamp")
 
         try {
+            staging.parentFile?.mkdirs()
             onLog("[Backup] Copying world via Shizuku...")
             shizuku.copyWorldToStaging(worldFolder, staging.absolutePath)
 
@@ -46,6 +47,56 @@ class WorldSyncService(
         } finally {
             staging.deleteRecursively()
         }
+    }
+
+    fun listLocalBackups(settings: AppSettings): List<LocalBackupInfo> {
+        val rawWorld = settings.cloudWorldName.trim()
+        val folderKey = if (rawWorld.isNotEmpty() && !rawWorld.contains("..") && !rawWorld.contains('/') && !rawWorld.contains('\\')) {
+            rawWorld
+        } else {
+            sanitizeTag(settings.selectedWorldFolder).ifEmpty { return emptyList() }
+        }
+
+        val initialDir = File(backupsRoot, "$folderKey/initial")
+        if (!initialDir.exists() || !initialDir.isDirectory) return emptyList()
+
+        return initialDir.listFiles()
+            ?.filter { dir ->
+                dir.isDirectory &&
+                    !dir.name.startsWith('.') &&
+                    File(dir, "level.dat").isFile &&
+                    File(dir, "db").isDirectory
+            }
+            ?.sortedByDescending { it.name }
+            ?.map { dir ->
+                LocalBackupInfo(
+                    name = dir.name,
+                    folderPath = dir.absolutePath,
+                    modifiedEpochMs = dir.lastModified()
+                )
+            }
+            ?: emptyList()
+    }
+
+    suspend fun prepareRestoreBackup(
+        backup: LocalBackupInfo,
+        worldName: String,
+        onLog: (String) -> Unit
+    ): File {
+        val source = File(backup.folderPath)
+        if (!source.isDirectory || !File(source, "level.dat").isFile || !File(source, "db").isDirectory) {
+            throw IllegalStateException("Backup folder is invalid or missing level.dat/db/: ${backup.folderPath}")
+        }
+
+        importsRoot.mkdirs()
+        val safeWorld = sanitizeTag(worldName).ifEmpty { "World" }
+        val outFile = File(importsRoot, "${safeWorld}_restore_${backup.name}.mcworld")
+        if (outFile.exists()) outFile.delete()
+
+        onLog("[Restore] Packaging backup '${backup.name}' into a verified .mcworld...")
+        pkg.createVerifiedMcworld(source, outFile)
+        onLog("[Restore] Ready to open in Minecraft: ${outFile.name}")
+        return outFile
     }
 
     suspend fun publish(
@@ -71,6 +122,7 @@ class WorldSyncService(
         packDir.mkdirs()
 
         try {
+            staging.parentFile?.mkdirs()
             onLog("[Publish] Copying world via Shizuku...")
             shizuku.copyWorldToStaging(worldFolder, staging.absolutePath)
 

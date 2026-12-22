@@ -158,3 +158,9 @@ data class ConfirmImportResult(
     val newFolders: List<String>,
     val archived: Boolean
 )
+
+data class LocalBackupInfo(
+    val name: String,
+    val folderPath: String,
+    val modifiedEpochMs: Long
+)

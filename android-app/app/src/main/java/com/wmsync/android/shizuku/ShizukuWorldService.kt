@@ -122,9 +122,9 @@ class ShizukuWorldService : IWorldAccessService.Stub {
         val target = File(stagingDir)
         return try {
             if (target.exists()) {
-                target.deleteRecursively()
+                target.listFiles()?.forEach { it.deleteRecursively() }
             }
-            if (!target.mkdirs()) {
+            if (!target.exists() && !target.mkdirs()) {
                 return "Could not create staging directory: ${target.absolutePath}"
             }
 

@@ -2,6 +2,7 @@ package com.wmsync.android
 
 import com.wmsync.android.cloud.CloudStorageProvider
 import com.wmsync.android.cloud.RemoteFileEntry
+import com.wmsync.android.i18n.ErrorHelper
 import com.wmsync.android.i18n.LocalizationService
 import com.wmsync.android.shizuku.AndroidWorldEntry
 import com.wmsync.android.shizuku.ShizukuStatus
@@ -412,5 +413,50 @@ class WorldSyncTests {
         )
         assertEquals("RemoteOther", pending.worldName)
         assertTrue(File(pending.localMcworldPath).isFile)
+    }
+
+    @Test
+    fun localization_autoResolvesValidLanguage() {
+        val loc = LocalizationService()
+        loc.setLanguage("auto")
+        assertTrue(LocalizationService.supportedLanguages.any { it.code == loc.currentLanguage })
+    }
+
+    @Test
+    fun errorHelper_genericErrorDoesNotDuplicateSuggestedFixLabel() {
+        val loc = LocalizationService().apply { setLanguage("es") }
+        val err = ErrorHelper.classify(IllegalStateException("Unexpected boom"), loc)
+        assertFalse(err.solution.equals(loc.get("SuggestedFixLabel"), ignoreCase = true))
+        assertTrue(err.solution.isNotBlank())
+
+        val stagingErr = ErrorHelper.classify(IllegalStateException("Could not create staging directory: /x"), loc)
+        assertEquals(loc.get("ErrStagingSummary"), stagingErr.summary)
+        assertEquals(loc.get("ErrStagingFix"), stagingErr.solution)
+    }
+
+    @Test
+    fun listLocalBackups_and_prepareRestoreBackup_createsValidMcworld() = runTest {
+        val worldDir = createSampleWorld("WRestore")
+        val shizuku = FakeShizukuAccess(worldDir)
+        val pkg = WorldPackageService()
+        val importsDir = tempFolder.newFolder("imports_restore")
+        val sync = WorldSyncService(
+            pkg,
+            tempFolder.newFolder("work_restore"),
+            tempFolder.newFolder("backups_restore"),
+            importsDir
+        )
+        val settings = AppSettings(
+            selectedWorldFolder = "WorldA",
+            cloudWorldName = "MyWorld"
+        )
+
+        sync.backup(settings, shizuku) {}
+        val backups = sync.listLocalBackups(settings)
+        assertEquals(1, backups.size)
+
+        val mcworld = sync.prepareRestoreBackup(backups.first(), "MyWorld") {}
+        assertTrue(mcworld.isFile)
+        assertTrue(mcworld.name.endsWith(".mcworld"))
     }
 }

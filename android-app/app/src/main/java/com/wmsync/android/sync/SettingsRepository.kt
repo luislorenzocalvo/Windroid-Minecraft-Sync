@@ -43,7 +43,7 @@ class SettingsRepository(context: Context) {
             keepArchivedSnapshots = prefs.getInt(KEY_KEEP_ARCHIVED, 1).coerceIn(1, 10),
             deviceId = deviceId,
             deviceName = deviceName,
-            language = prefs.getString(KEY_LANGUAGE, "en")?.ifBlank { "en" } ?: "en"
+            language = prefs.getString(KEY_LANGUAGE, "auto")?.ifBlank { "auto" } ?: "auto"
         )
     }
 
@@ -60,7 +60,7 @@ class SettingsRepository(context: Context) {
             .putInt(KEY_KEEP_ARCHIVED, settings.keepArchivedSnapshots)
             .putString(KEY_DEVICE_ID, settings.deviceId)
             .putString(KEY_DEVICE_NAME, settings.deviceName)
-            .putString(KEY_LANGUAGE, settings.language.ifBlank { "en" })
+            .putString(KEY_LANGUAGE, settings.language.ifBlank { "auto" })
             .apply()
     }
 
