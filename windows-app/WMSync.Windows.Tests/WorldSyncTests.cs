@@ -595,6 +595,64 @@ public sealed class WorldSyncTests : IDisposable
         Assert.Equal("RemoteAdventure", settings.WorldCloudMappings[WorldNameHelper.NormalizeWorldPath(newPath)]);
     }
 
+    [Fact]
+    public void ListLocalBackups_ReturnsImportRecoveryFirst_AndTimestampedBackupsDescending()
+    {
+        var initialDir = Path.Combine(_backupsRoot, "MyWorld", "initial");
+        CreateWorldFiles(Path.Combine(initialDir, "2026-12-10_08-00-00-000"), "B_OLD");
+        CreateWorldFiles(Path.Combine(initialDir, "2026-12-12_18-30-00-000"), "B_NEW");
+        CreateWorldFiles(Path.Combine(initialDir, ".pending_ignored"), "PENDING");
+
+        var backups = _sync.ListLocalBackups(CreateSettings());
+        Assert.Equal(3, backups.Count);
+        Assert.True(backups[0].IsImportRecovery);
+        Assert.Equal("ImportRecovery", backups[0].Name);
+        Assert.False(backups[1].IsImportRecovery);
+        Assert.Equal("2026-12-12_18-30-00-000", backups[1].Name);
+        Assert.Equal("2026-12-10_08-00-00-000", backups[2].Name);
+    }
+
+    [Fact]
+    public async Task RestoreLocalBackup_ReplacesActiveWorldSafely_AndVerifiesFiles()
+    {
+        await _sync.RestoreLocalBackupAsync(CreateSettings(), _recoveryDir, _nullLog);
+        Assert.Equal("RECOVERY_PREVIOUS", File.ReadAllText(Path.Combine(_worldDir, "level.dat")));
+        Assert.Equal("DB_RECOVERY_PREVIOUS", File.ReadAllText(Path.Combine(_worldDir, "db", "000001.ldb")));
+        Assert.Empty(Directory.GetDirectories(Path.GetDirectoryName(_worldDir)!, ".minecraft_restore_*"));
+        Assert.Empty(Directory.GetDirectories(Path.GetDirectoryName(_worldDir)!, ".minecraft_previous_*"));
+    }
+
+    [Fact]
+    public async Task RestoreLocalBackup_FailsWithoutTouchingWorld_WhenBackupInvalid()
+    {
+        var invalidBackup = Path.Combine(_backupsRoot, "MyWorld", "initial", "bad_folder");
+        Directory.CreateDirectory(invalidBackup);
+        File.WriteAllText(Path.Combine(invalidBackup, "readme.txt"), "not a world");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _sync.RestoreLocalBackupAsync(CreateSettings(), invalidBackup, _nullLog));
+        AssertActiveAndRecoveryUntouched();
+    }
+
+    [Fact]
+    public async Task Publish_ReportsOrderedOperationPhases()
+    {
+        var phases = new List<OperationPhaseUpdate>();
+        var progress = new Progress<OperationPhaseUpdate>(p => phases.Add(p));
+
+        await _sync.PublishAsync(CreateSettings(createBackup: true), _cloud, _nullLog, phaseProgress: progress);
+        await Task.Delay(50);
+
+        Assert.Equal(5, phases.Count);
+        Assert.Equal(new[] { 1, 2, 3, 4, 5 }, phases.Select(p => p.CurrentStep).ToArray());
+        Assert.All(phases, p => Assert.Equal(5, p.TotalSteps));
+        Assert.Equal("PhaseCreatingBackup", phases[0].PhaseKey);
+        Assert.Equal("PhasePackaging", phases[1].PhaseKey);
+        Assert.Equal("PhaseUploading", phases[2].PhaseKey);
+        Assert.Equal("PhaseVerifyingCloud", phases[3].PhaseKey);
+        Assert.Equal("PhaseCleaningCloud", phases[4].PhaseKey);
+    }
+
     private static void ForceDeleteDirectory(string path)
     {
         if (!Directory.Exists(path)) return;

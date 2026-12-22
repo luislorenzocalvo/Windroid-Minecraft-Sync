@@ -8,6 +8,11 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>WMSync.Windows</AssemblyName>
     <RootNamespace>WMSync.Windows</RootNamespace>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\app.ico" />
+  </ItemGroup>
 
 </Project>

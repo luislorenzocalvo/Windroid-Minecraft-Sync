@@ -24,4 +24,5 @@ public sealed class AppSettings
     public string DeviceId { get; set; } = string.Empty;
     public string DeviceName { get; set; } = Environment.MachineName;
     public string Language { get; set; } = "auto";
+    public bool HasCompletedInitialSetup { get; set; }
 }

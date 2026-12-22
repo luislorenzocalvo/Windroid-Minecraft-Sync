@@ -1,0 +1,258 @@
+<UserControl x:Class="WMSync.Windows.Controls.TabBackdropControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             IsHitTestVisible="False"
+             ClipToBounds="True"
+             SnapsToDevicePixels="True">
+    <Grid x:Name="RootGrid">
+        <!-- Base dark canvas background color (updated per tab) -->
+        <Rectangle x:Name="BaseCanvasRect" Fill="#081518" />
+
+        <!-- Soft ambient top-right radial glow (updated per tab) -->
+        <Rectangle x:Name="TopRightGlowRect">
+            <Rectangle.Fill>
+                <RadialGradientBrush Center="0.88,0.08" GradientOrigin="0.88,0.08" RadiusX="0.65" RadiusY="0.58">
+                    <GradientStop Color="#7014B8A6" Offset="0" />
+                    <GradientStop Color="#0014B8A6" Offset="1" />
+                </RadialGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+
+        <!-- Soft ambient bottom-left radial glow (updated per tab) -->
+        <Rectangle x:Name="BottomLeftGlowRect">
+            <Rectangle.Fill>
+                <RadialGradientBrush Center="0.10,0.96" GradientOrigin="0.10,0.96" RadiusX="0.62" RadiusY="0.56">
+                    <GradientStop Color="#5C8B5CF6" Offset="0" />
+                    <GradientStop Color="#008B5CF6" Offset="1" />
+                </RadialGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+
+        <!-- Subtle center radial wash (updated per tab) -->
+        <Rectangle x:Name="CenterGlowRect">
+            <Rectangle.Fill>
+                <RadialGradientBrush Center="0.50,0.45" GradientOrigin="0.50,0.45" RadiusX="0.45" RadiusY="0.38">
+                    <GradientStop Color="#2410B981" Offset="0" />
+                    <GradientStop Color="#0010B981" Offset="1" />
+                </RadialGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+
+        <!-- Crisp 3px top themed accent edge -->
+        <Border x:Name="TopAccentBar" Height="3" VerticalAlignment="Top">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                    <GradientStop Color="#2DD4BF" Offset="0" />
+                    <GradientStop Color="#10B981" Offset="0.5" />
+                    <GradientStop Color="#A78BFA" Offset="1" />
+                </LinearGradientBrush>
+            </Border.Background>
+        </Border>
+
+        <!-- 1. SYNC & BACKUPS — Ender Chest cyan, emerald & portal-violet pixel particles -->
+        <Grid x:Name="BackdropSync" Visibility="Visible">
+            <Canvas x:Name="SyncTopRightCanvas" Width="360" Height="245" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,0,0" Opacity="0.80">
+                <Canvas.RenderTransform>
+                    <TranslateTransform x:Name="SyncTopRightShift" Y="0" />
+                </Canvas.RenderTransform>
+                <Rectangle Canvas.Left="313" Canvas.Top="15" Width="11" Height="11" Fill="#2DD4BF" Opacity="0.65" />
+                <Rectangle Canvas.Left="288" Canvas.Top="32" Width="8" Height="8" Fill="#67E8F9" Opacity="0.80" />
+                <Rectangle Canvas.Left="330" Canvas.Top="45" Width="9" Height="9" Fill="#A78BFA" Opacity="0.72" />
+                <Rectangle Canvas.Left="261" Canvas.Top="17" Width="6" Height="6" Fill="#34D399" Opacity="0.75" />
+                <Rectangle Canvas.Left="301" Canvas.Top="60" Width="13" Height="13" Fill="#14B8A6" Opacity="0.45" />
+                <Rectangle Canvas.Left="239" Canvas.Top="41" Width="8" Height="8" Fill="#C084FC" Opacity="0.68" />
+                <Rectangle Canvas.Left="273" Canvas.Top="70" Width="6" Height="6" Fill="#5EEAD4" Opacity="0.75" />
+                <Rectangle Canvas.Left="324" Canvas.Top="90" Width="9" Height="9" Fill="#8B5CF6" Opacity="0.62" />
+                <Rectangle Canvas.Left="208" Canvas.Top="23" Width="6" Height="6" Fill="#2DD4BF" Opacity="0.55" />
+                <Rectangle Canvas.Left="294" Canvas.Top="107" Width="8" Height="8" Fill="#34D399" Opacity="0.58" />
+                <Rectangle Canvas.Left="335" Canvas.Top="130" Width="6" Height="6" Fill="#A78BFA" Opacity="0.65" />
+                <Rectangle Canvas.Left="254" Canvas.Top="96" Width="5" Height="5" Fill="#67E8F9" Opacity="0.52" />
+                <Rectangle Canvas.Left="314" Canvas.Top="156" Width="8" Height="8" Fill="#2DD4BF" Opacity="0.48" />
+                <Rectangle Canvas.Left="339" Canvas.Top="186" Width="6" Height="6" Fill="#C084FC" Opacity="0.50" />
+                <Rectangle Canvas.Left="174" Canvas.Top="36" Width="5" Height="5" Fill="#A78BFA" Opacity="0.45" />
+                <!-- Twinkling accent sparks -->
+                <Canvas x:Name="SyncSparkleGroup">
+                    <Rectangle Canvas.Left="292" Canvas.Top="18" Width="5" Height="5" Fill="#99F6E4" Opacity="0.90" />
+                    <Rectangle Canvas.Left="342" Canvas.Top="72" Width="6" Height="6" Fill="#DDD6FE" Opacity="0.85" />
+                    <Rectangle Canvas.Left="232" Canvas.Top="62" Width="5" Height="5" Fill="#6EE7B7" Opacity="0.80" />
+                </Canvas>
+            </Canvas>
+
+            <Canvas x:Name="SyncBottomLeftCanvas" Width="290" Height="175" HorizontalAlignment="Left" VerticalAlignment="Bottom" Opacity="0.78">
+                <Canvas.RenderTransform>
+                    <TranslateTransform x:Name="SyncBottomLeftShift" Y="0" />
+                </Canvas.RenderTransform>
+                <Rectangle Canvas.Left="17" Canvas.Top="130" Width="14" Height="14" Fill="#8B5CF6" Opacity="0.62" />
+                <Rectangle Canvas.Left="43" Canvas.Top="144" Width="10" Height="10" Fill="#C084FC" Opacity="0.72" />
+                <Rectangle Canvas.Left="64" Canvas.Top="120" Width="8" Height="8" Fill="#2DD4BF" Opacity="0.72" />
+                <Rectangle Canvas.Left="23" Canvas.Top="99" Width="8" Height="8" Fill="#A78BFA" Opacity="0.65" />
+                <Rectangle Canvas.Left="89" Canvas.Top="148" Width="10" Height="10" Fill="#7C3AED" Opacity="0.58" />
+                <Rectangle Canvas.Left="114" Canvas.Top="132" Width="6" Height="6" Fill="#34D399" Opacity="0.65" />
+                <Rectangle Canvas.Left="46" Canvas.Top="89" Width="6" Height="6" Fill="#67E8F9" Opacity="0.58" />
+                <Rectangle Canvas.Left="143" Canvas.Top="152" Width="8" Height="8" Fill="#A78BFA" Opacity="0.50" />
+                <Rectangle Canvas.Left="14" Canvas.Top="66" Width="6" Height="6" Fill="#2DD4BF" Opacity="0.48" />
+                <Rectangle Canvas.Left="180" Canvas.Top="140" Width="5" Height="5" Fill="#5EEAD4" Opacity="0.45" />
+            </Canvas>
+        </Grid>
+
+        <!-- 2. SETTINGS — Command Block terracotta, iron & multi-color console sparks -->
+        <Grid x:Name="BackdropSettings" Visibility="Collapsed">
+            <Canvas x:Name="SettingsTopRightCanvas" Width="360" Height="245" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,0,0" Opacity="0.80">
+                <Canvas.RenderTransform>
+                    <TranslateTransform x:Name="SettingsTopRightShift" Y="0" />
+                </Canvas.RenderTransform>
+                <Rectangle Canvas.Left="315" Canvas.Top="17" Width="11" Height="11" Fill="#CE936A" Opacity="0.68" />
+                <Rectangle Canvas.Left="288" Canvas.Top="32" Width="8" Height="8" Fill="#E2AC84" Opacity="0.78" />
+                <Rectangle Canvas.Left="330" Canvas.Top="49" Width="8" Height="8" Fill="#34D399" Opacity="0.70" />
+                <Rectangle Canvas.Left="263" Canvas.Top="19" Width="8" Height="8" Fill="#94A3B8" Opacity="0.62" />
+                <Rectangle Canvas.Left="303" Canvas.Top="62" Width="9" Height="9" Fill="#F87171" Opacity="0.62" />
+                <Rectangle Canvas.Left="239" Canvas.Top="40" Width="6" Height="6" Fill="#38BDF8" Opacity="0.72" />
+                <Rectangle Canvas.Left="277" Canvas.Top="68" Width="8" Height="8" Fill="#FCD34D" Opacity="0.66" />
+                <Rectangle Canvas.Left="326" Canvas.Top="89" Width="11" Height="11" Fill="#CE936A" Opacity="0.50" />
+                <Rectangle Canvas.Left="208" Canvas.Top="26" Width="6" Height="6" Fill="#E2AC84" Opacity="0.55" />
+                <Rectangle Canvas.Left="295" Canvas.Top="107" Width="6" Height="6" Fill="#94A3B8" Opacity="0.62" />
+                <Rectangle Canvas.Left="335" Canvas.Top="128" Width="8" Height="8" Fill="#38BDF8" Opacity="0.58" />
+                <Rectangle Canvas.Left="256" Canvas.Top="92" Width="5" Height="5" Fill="#4ADE80" Opacity="0.58" />
+                <Rectangle Canvas.Left="318" Canvas.Top="158" Width="8" Height="8" Fill="#FCD34D" Opacity="0.48" />
+                <Rectangle Canvas.Left="339" Canvas.Top="190" Width="6" Height="6" Fill="#CE936A" Opacity="0.52" />
+                <Rectangle Canvas.Left="174" Canvas.Top="40" Width="5" Height="5" Fill="#94A3B8" Opacity="0.46" />
+            </Canvas>
+
+            <Canvas x:Name="SettingsBottomLeftCanvas" Width="290" Height="175" HorizontalAlignment="Left" VerticalAlignment="Bottom" Opacity="0.74">
+                <Canvas.RenderTransform>
+                    <TranslateTransform x:Name="SettingsBottomLeftShift" Y="0" />
+                </Canvas.RenderTransform>
+                <Rectangle Canvas.Left="17" Canvas.Top="132" Width="12" Height="12" Fill="#CE936A" Opacity="0.58" />
+                <Rectangle Canvas.Left="43" Canvas.Top="144" Width="8" Height="8" Fill="#94A3B8" Opacity="0.68" />
+                <Rectangle Canvas.Left="64" Canvas.Top="120" Width="8" Height="8" Fill="#E2AC84" Opacity="0.62" />
+                <Rectangle Canvas.Left="25" Canvas.Top="101" Width="6" Height="6" Fill="#38BDF8" Opacity="0.62" />
+                <Rectangle Canvas.Left="91" Canvas.Top="148" Width="8" Height="8" Fill="#F87171" Opacity="0.52" />
+                <Rectangle Canvas.Left="118" Canvas.Top="134" Width="6" Height="6" Fill="#34D399" Opacity="0.58" />
+                <Rectangle Canvas.Left="46" Canvas.Top="89" Width="6" Height="6" Fill="#FCD34D" Opacity="0.52" />
+                <Rectangle Canvas.Left="147" Canvas.Top="152" Width="8" Height="8" Fill="#94A3B8" Opacity="0.46" />
+            </Canvas>
+        </Grid>
+
+        <!-- 3. ACTIVITY LOG — Explorer Map parchment, biome green, river blue & red waypoint -->
+        <Grid x:Name="BackdropLogs" Visibility="Collapsed">
+            <Canvas x:Name="LogsTopRightCanvas" Width="360" Height="245" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,0,0" Opacity="0.78">
+                <Canvas.RenderTransform>
+                    <TranslateTransform x:Name="LogsTopRightShift" Y="0" />
+                </Canvas.RenderTransform>
+                <Rectangle Canvas.Left="313" Canvas.Top="17" Width="11" Height="11" Fill="#EFE1C2" Opacity="0.58" />
+                <Rectangle Canvas.Left="286" Canvas.Top="32" Width="8" Height="8" Fill="#DECBA4" Opacity="0.72" />
+                <Rectangle Canvas.Left="330" Canvas.Top="49" Width="8" Height="8" Fill="#4ADE80" Opacity="0.66" />
+                <Rectangle Canvas.Left="261" Canvas.Top="19" Width="6" Height="6" Fill="#38BDF8" Opacity="0.68" />
+                <Rectangle Canvas.Left="303" Canvas.Top="64" Width="9" Height="9" Fill="#22C55E" Opacity="0.52" />
+                <Rectangle Canvas.Left="237" Canvas.Top="40" Width="8" Height="8" Fill="#EFE1C2" Opacity="0.60" />
+                <Rectangle Canvas.Left="277" Canvas.Top="70" Width="6" Height="6" Fill="#F87171" Opacity="0.75" />
+                <Rectangle Canvas.Left="326" Canvas.Top="90" Width="9" Height="9" Fill="#DECBA4" Opacity="0.52" />
+                <Rectangle Canvas.Left="206" Canvas.Top="24" Width="6" Height="6" Fill="#4ADE80" Opacity="0.54" />
+                <Rectangle Canvas.Left="295" Canvas.Top="107" Width="8" Height="8" Fill="#38BDF8" Opacity="0.54" />
+                <Rectangle Canvas.Left="335" Canvas.Top="130" Width="6" Height="6" Fill="#EFE1C2" Opacity="0.60" />
+                <Rectangle Canvas.Left="254" Canvas.Top="94" Width="5" Height="5" Fill="#F87171" Opacity="0.58" />
+                <Rectangle Canvas.Left="316" Canvas.Top="158" Width="8" Height="8" Fill="#4ADE80" Opacity="0.48" />
+                <Rectangle Canvas.Left="339" Canvas.Top="188" Width="6" Height="6" Fill="#DECBA4" Opacity="0.50" />
+            </Canvas>
+
+            <Canvas x:Name="LogsBottomLeftCanvas" Width="290" Height="175" HorizontalAlignment="Left" VerticalAlignment="Bottom" Opacity="0.74">
+                <Canvas.RenderTransform>
+                    <TranslateTransform x:Name="LogsBottomLeftShift" Y="0" />
+                </Canvas.RenderTransform>
+                <Rectangle Canvas.Left="17" Canvas.Top="130" Width="14" Height="14" Fill="#22C55E" Opacity="0.55" />
+                <Rectangle Canvas.Left="43" Canvas.Top="144" Width="10" Height="10" Fill="#DECBA4" Opacity="0.65" />
+                <Rectangle Canvas.Left="64" Canvas.Top="120" Width="8" Height="8" Fill="#38BDF8" Opacity="0.62" />
+                <Rectangle Canvas.Left="23" Canvas.Top="99" Width="8" Height="8" Fill="#4ADE80" Opacity="0.58" />
+                <Rectangle Canvas.Left="91" Canvas.Top="148" Width="8" Height="8" Fill="#EFE1C2" Opacity="0.52" />
+                <Rectangle Canvas.Left="118" Canvas.Top="132" Width="6" Height="6" Fill="#F87171" Opacity="0.60" />
+                <Rectangle Canvas.Left="46" Canvas.Top="89" Width="6" Height="6" Fill="#DECBA4" Opacity="0.52" />
+                <Rectangle Canvas.Left="145" Canvas.Top="152" Width="8" Height="8" Fill="#4ADE80" Opacity="0.46" />
+            </Canvas>
+        </Grid>
+
+        <!-- 4. HELP & GUIDE — Open Minecraft Leather Book + emerald bookmark + enchanting sparkles -->
+        <Grid x:Name="BackdropHelp" Visibility="Collapsed">
+            <Canvas x:Name="HelpTopRightCanvas" Width="350" Height="220" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,0,0" Opacity="0.58">
+                <Canvas.RenderTransform>
+                    <TranslateTransform x:Name="HelpTopRightShift" Y="0" />
+                </Canvas.RenderTransform>
+                <!-- Leather outer book cover -->
+                <Rectangle Canvas.Left="179" Canvas.Top="23" Width="148" Height="100" Fill="#472814" Stroke="#C27D44" StrokeThickness="2" Opacity="0.78" />
+                <!-- Left cream page -->
+                <Rectangle Canvas.Left="187" Canvas.Top="17" Width="62" Height="92" Fill="#2A2018" Stroke="#E8D8B9" StrokeThickness="2" Opacity="0.88" />
+                <!-- Right cream page -->
+                <Rectangle Canvas.Left="257" Canvas.Top="17" Width="62" Height="92" Fill="#261D16" Stroke="#E8D8B9" StrokeThickness="2" Opacity="0.88" />
+                <!-- Ink lines left -->
+                <Rectangle Canvas.Left="198" Canvas.Top="34" Width="37" Height="4" Fill="#D4A373" Opacity="0.78" />
+                <Rectangle Canvas.Left="198" Canvas.Top="48" Width="41" Height="4" Fill="#B57B48" Opacity="0.68" />
+                <Rectangle Canvas.Left="198" Canvas.Top="61" Width="29" Height="4" Fill="#B57B48" Opacity="0.58" />
+                <Rectangle Canvas.Left="198" Canvas.Top="75" Width="35" Height="4" Fill="#B57B48" Opacity="0.52" />
+                <!-- Ink lines right -->
+                <Rectangle Canvas.Left="268" Canvas.Top="34" Width="39" Height="4" Fill="#D4A373" Opacity="0.78" />
+                <Rectangle Canvas.Left="268" Canvas.Top="48" Width="33" Height="4" Fill="#B57B48" Opacity="0.68" />
+                <Rectangle Canvas.Left="268" Canvas.Top="61" Width="41" Height="4" Fill="#B57B48" Opacity="0.58" />
+                <Rectangle Canvas.Left="268" Canvas.Top="75" Width="27" Height="4" Fill="#B57B48" Opacity="0.52" />
+                <!-- Emerald bookmark ribbon -->
+                <Rectangle Canvas.Left="248" Canvas.Top="10" Width="10" Height="59" Fill="#10B981" Opacity="0.95" />
+                <Rectangle Canvas.Left="248" Canvas.Top="69" Width="5" Height="10" Fill="#34D399" Opacity="0.95" />
+                <!-- Twinkling enchanting sparkles -->
+                <Canvas x:Name="HelpSparkleGroup">
+                    <Rectangle Canvas.Left="146" Canvas.Top="34" Width="8" Height="8" Fill="#34D399" Opacity="0.88" />
+                    <Rectangle Canvas.Left="159" Canvas.Top="57" Width="6" Height="6" Fill="#F5ECD7" Opacity="0.78" />
+                    <Rectangle Canvas.Left="132" Canvas.Top="75" Width="6" Height="6" Fill="#C27D44" Opacity="0.82" />
+                    <Rectangle Canvas.Left="117" Canvas.Top="46" Width="5" Height="5" Fill="#6EE7B7" Opacity="0.70" />
+                </Canvas>
+            </Canvas>
+
+            <Canvas x:Name="HelpBottomLeftCanvas" Width="270" Height="165" HorizontalAlignment="Left" VerticalAlignment="Bottom" Opacity="0.72">
+                <Canvas.RenderTransform>
+                    <TranslateTransform x:Name="HelpBottomLeftShift" Y="0" />
+                </Canvas.RenderTransform>
+                <Rectangle Canvas.Left="19" Canvas.Top="124" Width="12" Height="12" Fill="#10B981" Opacity="0.65" />
+                <Rectangle Canvas.Left="44" Canvas.Top="138" Width="8" Height="8" Fill="#34D399" Opacity="0.72" />
+                <Rectangle Canvas.Left="68" Canvas.Top="116" Width="8" Height="8" Fill="#C27D44" Opacity="0.72" />
+                <Rectangle Canvas.Left="33" Canvas.Top="93" Width="6" Height="6" Fill="#F5ECD7" Opacity="0.62" />
+                <Rectangle Canvas.Left="95" Canvas.Top="140" Width="8" Height="8" Fill="#6EE7B7" Opacity="0.56" />
+                <Rectangle Canvas.Left="122" Canvas.Top="126" Width="6" Height="6" Fill="#D4A373" Opacity="0.56" />
+            </Canvas>
+        </Grid>
+
+        <!-- 5. CONTACT & GITHUB — Iron Compass redstone & forged steel particles -->
+        <Grid x:Name="BackdropContact" Visibility="Collapsed">
+            <Canvas x:Name="ContactTopRightCanvas" Width="360" Height="245" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,0,0" Opacity="0.80">
+                <Canvas.RenderTransform>
+                    <TranslateTransform x:Name="ContactTopRightShift" Y="0" />
+                </Canvas.RenderTransform>
+                <Rectangle Canvas.Left="313" Canvas.Top="17" Width="11" Height="11" Fill="#EF4444" Opacity="0.68" />
+                <Rectangle Canvas.Left="286" Canvas.Top="32" Width="8" Height="8" Fill="#F87171" Opacity="0.82" />
+                <Rectangle Canvas.Left="330" Canvas.Top="49" Width="9" Height="9" Fill="#CBD5E1" Opacity="0.65" />
+                <Rectangle Canvas.Left="259" Canvas.Top="19" Width="6" Height="6" Fill="#94A3B8" Opacity="0.70" />
+                <Rectangle Canvas.Left="301" Canvas.Top="62" Width="11" Height="11" Fill="#DC2626" Opacity="0.52" />
+                <Rectangle Canvas.Left="237" Canvas.Top="40" Width="8" Height="8" Fill="#FCA5A5" Opacity="0.68" />
+                <Rectangle Canvas.Left="275" Canvas.Top="70" Width="6" Height="6" Fill="#E2E8F0" Opacity="0.72" />
+                <Rectangle Canvas.Left="326" Canvas.Top="90" Width="9" Height="9" Fill="#94A3B8" Opacity="0.58" />
+                <Rectangle Canvas.Left="206" Canvas.Top="26" Width="6" Height="6" Fill="#F87171" Opacity="0.55" />
+                <Rectangle Canvas.Left="295" Canvas.Top="107" Width="8" Height="8" Fill="#EF4444" Opacity="0.56" />
+                <Rectangle Canvas.Left="335" Canvas.Top="130" Width="6" Height="6" Fill="#CBD5E1" Opacity="0.62" />
+                <Rectangle Canvas.Left="254" Canvas.Top="96" Width="5" Height="5" Fill="#94A3B8" Opacity="0.54" />
+                <Rectangle Canvas.Left="316" Canvas.Top="158" Width="8" Height="8" Fill="#F87171" Opacity="0.50" />
+                <Rectangle Canvas.Left="339" Canvas.Top="190" Width="6" Height="6" Fill="#CBD5E1" Opacity="0.52" />
+                <Rectangle Canvas.Left="174" Canvas.Top="40" Width="5" Height="5" Fill="#FCA5A5" Opacity="0.46" />
+            </Canvas>
+
+            <Canvas x:Name="ContactBottomLeftCanvas" Width="290" Height="175" HorizontalAlignment="Left" VerticalAlignment="Bottom" Opacity="0.76">
+                <Canvas.RenderTransform>
+                    <TranslateTransform x:Name="ContactBottomLeftShift" Y="0" />
+                </Canvas.RenderTransform>
+                <Rectangle Canvas.Left="17" Canvas.Top="130" Width="14" Height="14" Fill="#94A3B8" Opacity="0.58" />
+                <Rectangle Canvas.Left="43" Canvas.Top="144" Width="10" Height="10" Fill="#CBD5E1" Opacity="0.68" />
+                <Rectangle Canvas.Left="64" Canvas.Top="120" Width="8" Height="8" Fill="#F87171" Opacity="0.72" />
+                <Rectangle Canvas.Left="23" Canvas.Top="99" Width="8" Height="8" Fill="#EF4444" Opacity="0.62" />
+                <Rectangle Canvas.Left="91" Canvas.Top="148" Width="8" Height="8" Fill="#64748B" Opacity="0.58" />
+                <Rectangle Canvas.Left="118" Canvas.Top="132" Width="6" Height="6" Fill="#FCA5A5" Opacity="0.62" />
+                <Rectangle Canvas.Left="46" Canvas.Top="89" Width="6" Height="6" Fill="#E2E8F0" Opacity="0.55" />
+                <Rectangle Canvas.Left="145" Canvas.Top="152" Width="8" Height="8" Fill="#94A3B8" Opacity="0.48" />
+            </Canvas>
+        </Grid>
+    </Grid>
+</UserControl>

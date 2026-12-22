@@ -52,3 +52,16 @@ public sealed record ReadyMarker(
     [property: JsonPropertyName("manifest")] string Manifest,
     [property: JsonPropertyName("created_at")] string CreatedAt
 );
+
+public sealed record LocalBackupInfo(
+    string Name,
+    string FolderPath,
+    DateTime ModifiedAt,
+    bool IsImportRecovery
+);
+
+public sealed record OperationPhaseUpdate(
+    int CurrentStep,
+    int TotalSteps,
+    string PhaseKey
+);

@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.5.0] - 2026-12-22
+
+### Added
+- **Multi-World Cloud Mapping & `Import as New World` (`WorldNameHelper`, `WorldSyncService`):** Persists per-world cloud folder mappings (`WorldCloudMappings`), resolves distinct cloud names for duplicate local display names, and scans all cloud worlds to offer importing a missing world as a new local Bedrock folder without modifying existing worlds.
+- **Polished Minecraft-Themed WPF UI & Animations:** Added 5 per-tab atmospheric animated backdrops (`TabBackdropControl`: Ender Chest, Command Block, Explorer Map, Open Book illustration, and Iron Compass) with floating pixel particles and twinkling sparkles, dual-state animated pixel sidebar icons, smooth tab fade/slide transitions, custom dark emerald checkboxes, slim dark scrollbars, and Lucide-style vector icons across the entire app.
+- **Dark Native Title Bar & Custom App Icon:** Added `DarkTitleBarHelper` (`dwmapi.dll`) for Windows 10/11 dark native title bars across `MainWindow` and all modals, plus a custom multi-resolution Grass Block `.ico` logo (`Assets/app.ico`) embedded in the executable and windows.
+- **Restore Local Backup Dialog (`RestoreBackupWindow`):** Added safe local backup listing (`ListLocalBackups`) and rollback-protected folder restoration (`RestoreWorldFromFolderSafely`, `RestoreLocalBackupAsync`) separating `ImportRecovery` (*Instant Rollback*) from timestamped backups in `initial/`.
+- **Guided 3-Step OneDrive Setup Wizard (`SetupWizardWindow`):** Scrollable, resizable wizard verifying `rclone.exe` and Bedrock worlds, handling OneDrive OAuth authorization, and configuring the active world/cloud folder with live snapshot target preview. Automatically opens once on first launch (`HasCompletedInitialSetup`).
+- **Real-Time Operation Phase Indicator:** Added `OperationPhaseUpdate` progress reporting across Backup, Publish, Import, Import as New World, and Restore, displayed as a `Step X / Y` counter, localized brief description, proportional animated fill bar, and continuous shimmer highlight.
+- **Cloud Update `New` Badge & Publish Conflict Dialog (`PublishConflictWindow`):** Checks OneDrive in the background on startup and world selection to show a pulsing `New` badge on **Import from Cloud**, and warns before publishing when another device already has a ready snapshot (`Cancel`, `Publish Anyway`, `Import First`).
+- **Activity Log Filters & Search:** Upgraded the Activity Log to a 4-column console (`Timestamp | Level | [Source] | Message`) with level filter pills (`All`, `OK`, `Warn`, `Err`, `Info`), search box with clear button, filtered entry count, and Copy filtered log.
+- **Copy Device ID Button:** Added a quick Copy button beside the 12-hex `Device ID` in **Settings**.
+- **7 New xUnit Tests:** Expanded the test suite from 20 to **27 passing tests** covering multi-world mapping, `Import as New World`, local backup listing/restore, invalid backup rejection, and ordered operation phase reporting.
+
+### Changed
+- **Sync & Backups Summary Strip:** Streamlined the top summary strip to 2 balanced tiles (`CLOUD TARGET` and `ACTIVE WORLD`) matching the reference design.
+- **Structured Help & Guide Cards:** Redesigned the Help & Guide tab with 3-column action cards, 2-column safety/recovery cards, and an Android note card populated directly from existing 7-language translations.
+- **Prebuilt Release Asset:** Published standalone single-file `WMSync-Windows-v0.5.0-win-x64.exe` (no zip extraction or separate .NET install required) alongside `exportar_minecraft_v04.sh` on the `v0.5.0` pre-release.
+
 ## [0.4.0] - 2026-12-22
 
 ### Added

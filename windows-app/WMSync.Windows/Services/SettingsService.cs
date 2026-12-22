@@ -22,6 +22,8 @@ public sealed class SettingsService
         _settingsPath = Path.Combine(appData, "WMSync", "settings.json");
     }
 
+    public bool SettingsFileExists => File.Exists(_settingsPath);
+
     public AppSettings Load()
     {
         try
