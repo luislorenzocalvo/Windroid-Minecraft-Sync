@@ -108,13 +108,39 @@
                 </DockPanel>
 
                 <Border Background="#171F2C" BorderBrush="#263347" BorderThickness="1" CornerRadius="9" Padding="14,12" Margin="0,0,0,10">
-                    <DockPanel>
-                        <Ellipse x:Name="RcloneStatusDot" DockPanel.Dock="Right" Width="10" Height="10" Fill="#34D399" VerticalAlignment="Center" />
-                        <StackPanel>
-                            <TextBlock Text="rclone.exe" Foreground="{StaticResource TextPrimaryBrush}" FontSize="13.5" FontWeight="SemiBold" />
-                            <TextBlock x:Name="RcloneStatusDetailText" Text="Checking..." Foreground="{StaticResource TextMutedBrush}" FontSize="12" Margin="0,2,0,0" />
-                        </StackPanel>
-                    </DockPanel>
+                    <StackPanel>
+                        <DockPanel>
+                            <Ellipse x:Name="RcloneStatusDot" DockPanel.Dock="Right" Width="10" Height="10" Fill="#34D399" VerticalAlignment="Center" />
+                            <StackPanel>
+                                <TextBlock Text="rclone.exe" Foreground="{StaticResource TextPrimaryBrush}" FontSize="13.5" FontWeight="SemiBold" />
+                                <TextBlock x:Name="RcloneStatusDetailText" Text="Checking..." Foreground="{StaticResource TextMutedBrush}" FontSize="12" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                        <Button x:Name="InstallRcloneButton"
+                                Content="Install rclone"
+                                Style="{StaticResource EmeraldButtonStyle}"
+                                Padding="12,7"
+                                FontSize="12"
+                                HorizontalAlignment="Left"
+                                Margin="0,10,0,0"
+                                Visibility="Collapsed"
+                                Click="OnInstallRcloneClick" />
+                        <ProgressBar x:Name="RcloneInstallProgressBar"
+                                     Height="5"
+                                     IsIndeterminate="True"
+                                     Margin="0,10,0,0"
+                                     Foreground="#10B981"
+                                     Background="#0D1118"
+                                     BorderThickness="0"
+                                     Visibility="Collapsed" />
+                        <TextBlock x:Name="RcloneInstallErrorText"
+                                   Text=""
+                                   Foreground="#FCA5A5"
+                                   FontSize="11.5"
+                                   TextWrapping="Wrap"
+                                   Margin="0,8,0,0"
+                                   Visibility="Collapsed" />
+                    </StackPanel>
                 </Border>
 
                 <Border Background="#171F2C" BorderBrush="#263347" BorderThickness="1" CornerRadius="9" Padding="14,12">

@@ -653,6 +653,13 @@ public sealed class WorldSyncTests : IDisposable
         Assert.Equal("PhaseCleaningCloud", phases[4].PhaseKey);
     }
 
+    [Fact]
+    public void RcloneCloudStorageProvider_ManagedPath_PointsToLocalAppDataTools()
+    {
+        var path = RcloneCloudStorageProvider.GetManagedRclonePath();
+        Assert.EndsWith(Path.Combine("WMSync", "tools", "rclone.exe"), path, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static void ForceDeleteDirectory(string path)
     {
         if (!Directory.Exists(path)) return;

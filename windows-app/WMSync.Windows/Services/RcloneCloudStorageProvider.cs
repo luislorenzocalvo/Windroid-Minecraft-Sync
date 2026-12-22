@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
+using System.Net.Http;
 using System.Text.Json;
 
 namespace WMSync.Windows.Services;
@@ -264,12 +266,81 @@ public sealed class RcloneCloudStorageProvider : ICloudStorageProvider
         }
     }
 
+    public static string GetManagedRclonePath()
+        => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "WMSync",
+            "tools",
+            "rclone.exe");
+
+    public static async Task<string> InstallRcloneAsync(CancellationToken cancellationToken = default)
+    {
+        const string downloadUrl = "https://downloads.rclone.org/rclone-current-windows-amd64.zip";
+        var targetPath = GetManagedRclonePath();
+        var toolsDir = Path.GetDirectoryName(targetPath)!;
+        Directory.CreateDirectory(toolsDir);
+
+        var tempZip = Path.Combine(Path.GetTempPath(), $"wmsync_rclone_{Guid.NewGuid():N}.zip");
+        var pendingExe = Path.Combine(toolsDir, $".pending_rclone_{Guid.NewGuid():N}.exe");
+
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(120) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("WMSync-Windows");
+
+            await using (var responseStream = await http.GetStreamAsync(downloadUrl, cancellationToken))
+            await using (var fileStream = File.Create(tempZip))
+            {
+                await responseStream.CopyToAsync(fileStream, cancellationToken);
+            }
+
+            using (var archive = ZipFile.OpenRead(tempZip))
+            {
+                var entry = archive.Entries.FirstOrDefault(e =>
+                    e.FullName.Equals("rclone.exe", StringComparison.OrdinalIgnoreCase) ||
+                    e.FullName.EndsWith("/rclone.exe", StringComparison.OrdinalIgnoreCase) ||
+                    e.FullName.EndsWith("\\rclone.exe", StringComparison.OrdinalIgnoreCase))
+                    ?? throw new InvalidDataException("Downloaded rclone archive does not contain rclone.exe.");
+
+                entry.ExtractToFile(pendingExe, overwrite: true);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Move(pendingExe, targetPath, overwrite: true);
+
+            var verify = await RunRcloneAsync(targetPath, ["version"], cancellationToken);
+            if (verify.ExitCode != 0)
+            {
+                throw new InvalidOperationException($"Installed rclone.exe failed verification: {verify.StdErr}");
+            }
+
+            return targetPath;
+        }
+        finally
+        {
+            if (File.Exists(tempZip))
+            {
+                try { File.Delete(tempZip); } catch { }
+            }
+            if (File.Exists(pendingExe))
+            {
+                try { File.Delete(pendingExe); } catch { }
+            }
+        }
+    }
+
     public static string? ResolveRcloneExecutable()
     {
         var bundled = Path.Combine(AppContext.BaseDirectory, "rclone.exe");
         if (File.Exists(bundled))
         {
             return bundled;
+        }
+
+        var managed = GetManagedRclonePath();
+        if (File.Exists(managed))
+        {
+            return managed;
         }
 
         var pathEnv = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;

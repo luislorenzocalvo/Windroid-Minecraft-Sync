@@ -761,6 +761,18 @@
                             <StackPanel>
                                 <DockPanel Margin="0,0,0,14">
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button x:Name="InstallRcloneButton"
+                                                Style="{StaticResource EmeraldButtonStyle}"
+                                                Margin="0,0,6,0"
+                                                Padding="11,6"
+                                                FontSize="12"
+                                                Visibility="Collapsed"
+                                                Click="OnInstallRcloneClick">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Path Data="{StaticResource IconCloudDownload}" Stroke="White" StrokeThickness="1.9" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="13" Height="13" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                                <TextBlock x:Name="InstallRcloneButtonText" Text="Install rclone" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
                                         <Button x:Name="SetupWizardButton"
                                                 Style="{StaticResource SecondaryButtonStyle}"
                                                 Margin="0,0,6,0"

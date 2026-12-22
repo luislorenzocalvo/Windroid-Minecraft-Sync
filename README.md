@@ -3,32 +3,36 @@
 # 🌍 Windroid Minecraft Sync (WMSync)
 
 ![License](https://img.shields.io/badge/License-GPL_v3-blue.svg)
-![Status](https://img.shields.io/badge/Status-Pre--release_v0.5.0-orange.svg)
+![Status](https://img.shields.io/badge/Status-Pre--release_v0.5.1-orange.svg)
 ![.NET](https://img.shields.io/badge/.NET_8_WPF-512BD4?style=flat&logo=dotnet&logoColor=white)
 ![PowerShell](https://img.shields.io/badge/PowerShell-%235391FE.svg?style=flat&logo=powershell&logoColor=white)
 
 **Windroid Minecraft Sync** is a per-platform publish, backup, and import tool for moving Minecraft Bedrock worlds between Windows and Android devices using OneDrive as a shared transfer medium.
 
-> **⚠️ Current Status (`v0.5.0` Pre-release):** The native **Windows Desktop App** (`windows-app/WMSync.Windows`, .NET 8 WPF) now features a fully polished Minecraft-themed dark UI with animations, a custom app icon, a guided first-launch Setup Wizard, real-time operation phase progress (`Step X / Y`), safe local backup restoration, background cloud update detection (`New` badge), publish conflict warnings, multi-world cloud mapping, and Activity Log filters. Cross-device import is implemented and unit-tested, awaiting end-to-end validation with the upcoming Android v1 app. Legacy CLI scripts (`v0.3.2`) remain available below. This project provides **manual per-platform publish and import** workflows, **not** automatic background bidirectional synchronization or automatic conflict merging.
+> **⚠️ Current Status (`v0.5.1` Pre-release):** The native **Windows Desktop App** (`windows-app/WMSync.Windows`, .NET 8 WPF) now features a fully polished Minecraft-themed dark UI with animations, a custom app icon, a guided first-launch Setup Wizard with one-click `rclone` installation, real-time operation phase progress (`Step X / Y`), safe local backup restoration, background cloud update detection (`New` badge), publish conflict warnings, multi-world cloud mapping, and Activity Log filters. Cross-device import is implemented and unit-tested, awaiting end-to-end validation with the upcoming Android v1 app. Legacy CLI scripts (`v0.3.2`) remain available below. This project provides **manual per-platform publish and import** workflows, **not** automatic background bidirectional synchronization or automatic conflict merging.
 
-## 🖥️ Windows Desktop App (`windows-app/`) — v0.5.0 Pre-release
+## 🖥️ Windows Desktop App (`windows-app/`) — v0.5.1 Pre-release
 
 A native **C# / .NET 8 WPF** client (`windows-app/WMSync.Windows`) that wraps the verified publish/import/backup pipeline in a user-friendly desktop interface.
 
 ### Download & Run (Just Double-Click!)
-1. Download **`WMSync-Windows-v0.5.0-win-x64.exe`** directly from this repository or from the [Releases](https://github.com/luislorenzocalvo/Windroid-Minecraft-Sync/releases/tag/v0.5.0) page.
-2. **Double-click** `WMSync-Windows-v0.5.0-win-x64.exe` to open it.
+1. Download **`WMSync-Windows-v0.5.1-win-x64.exe`** directly from this repository or from the [Releases](https://github.com/luislorenzocalvo/Windroid-Minecraft-Sync/releases/tag/v0.5.1) page.
+2. **Double-click** `WMSync-Windows-v0.5.1-win-x64.exe` to open it.
    - **No .NET installation required** (self-contained single-file executable).
    - **Local Backups & Restore** work immediately with no extra setup.
-   - **OneDrive Sync (`Publish` / `Import`):** requires **`rclone`** (`winget install Rclone.Rclone` or placing `rclone.exe` next to `WMSync-Windows-v0.5.0-win-x64.exe`). The built-in **Setup Wizard** guides OneDrive sign-in automatically on first launch.
-- **Android Companion Script (`v0.4.0`):** Download **`exportar_minecraft_v04.sh`** from the same release to export Android worlds directly into the `MinecraftSync/<WorldName>/snapshots/` layout with `device_id` and `device_name` support so Windows `v0.5.0` can import them immediately.
+   - **OneDrive Sync (`Publish` / `Import`):** if `rclone.exe` is not installed yet, just click **Install rclone** inside the **Setup Wizard** (or **Settings**) to download and configure it automatically into `%LOCALAPPDATA%\WMSync\tools\rclone.exe` — no terminal required! (You can also install it via `winget install Rclone.Rclone` or place `rclone.exe` next to the app.)
+
+> [!NOTE]
+> **Windows SmartScreen warning:** Because this open-source executable is not signed with a paid commercial code-signing certificate, Windows Defender SmartScreen may display *"Windows protected your PC"* the first time you run it. Click **More info** → **Run anyway** to launch the app. All source code is public in this repository, so you can inspect or build it yourself at any time.
+
+- **Android Companion Script (`v0.4.0`):** Download **`exportar_minecraft_v04.sh`** from the same release to export Android worlds directly into the `MinecraftSync/<WorldName>/snapshots/` layout with `device_id` and `device_name` support so Windows `v0.5.1` can import them immediately.
 
 ### Build from Source (Developers Only)
 Requires **Windows 10/11** with the **.NET 8 SDK**:
 ```powershell
 dotnet run --project .\windows-app\WMSync.Windows\WMSync.Windows.csproj
 ```
-To run the automated unit test suite (27 tests):
+To run the automated unit test suite (28 tests):
 ```powershell
 dotnet test .\windows-app\WMSync.Windows.Tests\WMSync.Windows.Tests.csproj
 ```

@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.5.1] - 2026-12-22
+
+### Added
+- **One-Click `Install rclone` Button (`RcloneCloudStorageProvider`, `SetupWizardWindow`, `MainWindow`):** Automatically downloads, extracts, and verifies the official `rclone.exe` (`downloads.rclone.org/rclone-current-windows-amd64.zip`) into `%LOCALAPPDATA%\WMSync\tools\rclone.exe` when missing, available right inside the Setup Wizard (Step 1) and **Settings** with no terminal required.
+- **7-Language Installer Strings & Updated Recovery Tip:** Added `BtnInstallRclone`, `StatusInstallingRclone`, and `PhaseInstallingRclone` across all 7 languages and updated `FixRcloneMissing` to point directly to the one-click button.
+- **Windows SmartScreen Documentation (`README.md`):** Documented why Windows Defender SmartScreen appears on the unsigned open-source `.exe` and how to launch it (**More info** → **Run anyway**).
+- **Unit Test:** Added `RcloneCloudStorageProvider_ManagedPath_PointsToLocalAppDataTools` (now **28/28 tests passing**).
+
 ## [0.5.0] - 2026-12-22
 
 ### Added

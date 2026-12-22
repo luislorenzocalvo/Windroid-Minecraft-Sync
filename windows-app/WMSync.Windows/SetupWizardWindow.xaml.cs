@@ -63,6 +63,7 @@ public partial class SetupWizardWindow : Window
         Step3LabelText.Text = loc.Get("WizardStep3");
         Step1DescText.Text = loc.Get("WizardStep1Desc");
         RecheckButton.Content = loc.Get("WizardRecheck");
+        InstallRcloneButton.Content = loc.Get("BtnInstallRclone");
         Step2DescText.Text = loc.Get("WizardStep2Desc");
         RemoteLabelText.Text = loc.Get("RemoteLabel");
         ConnectButton.Content = loc.Get("BtnConnectOneDrive");
@@ -94,11 +95,14 @@ public partial class SetupWizardWindow : Window
         {
             RcloneStatusDot.Fill = GreenBrush;
             RcloneStatusDetailText.Text = _loc.Get("WizardRcloneFound");
+            InstallRcloneButton.Visibility = Visibility.Collapsed;
+            RcloneInstallErrorText.Visibility = Visibility.Collapsed;
         }
         else
         {
             RcloneStatusDot.Fill = AmberBrush;
             RcloneStatusDetailText.Text = _loc.Get("WizardRcloneMissing");
+            InstallRcloneButton.Visibility = Visibility.Visible;
         }
 
         if (_worlds.Count > 0)
@@ -211,6 +215,37 @@ public partial class SetupWizardWindow : Window
         else
         {
             NextButton.IsEnabled = true;
+        }
+    }
+
+    private async void OnInstallRcloneClick(object sender, RoutedEventArgs e)
+    {
+        InstallRcloneButton.IsEnabled = false;
+        InstallRcloneButton.Content = _loc.Get("StatusInstallingRclone");
+        RecheckButton.IsEnabled = false;
+        NextButton.IsEnabled = false;
+        RcloneInstallProgressBar.Visibility = Visibility.Visible;
+        RcloneInstallErrorText.Visibility = Visibility.Collapsed;
+
+        try
+        {
+            await RcloneCloudStorageProvider.InstallRcloneAsync();
+            RunEnvironmentCheck();
+        }
+        catch (Exception ex)
+        {
+            var friendly = ErrorHelper.Classify(ex, _loc);
+            RcloneInstallErrorText.Text = $"{friendly.Summary} ({ex.Message})";
+            RcloneInstallErrorText.Visibility = Visibility.Visible;
+            InstallRcloneButton.Content = _loc.Get("BtnInstallRclone");
+            InstallRcloneButton.IsEnabled = true;
+        }
+        finally
+        {
+            RecheckButton.IsEnabled = true;
+            NextButton.IsEnabled = true;
+            RcloneInstallProgressBar.Visibility = Visibility.Collapsed;
+            UpdateButtons();
         }
     }
 

@@ -264,6 +264,7 @@ public partial class MainWindow : Window
         LangLabelText.Text = _loc.Get("LangLabel");
         CloudCardTitleText.Text = _loc.Get("CloudCardTitle");
         CloudCardDescText.Text = _loc.Get("CloudCardDesc");
+        InstallRcloneButtonText.Text = _loc.Get("BtnInstallRclone");
         SetupWizardButtonText.Text = _loc.Get("BtnSetupWizard");
         RemoteLabelText.Text = _loc.Get("RemoteLabel");
         CloudWorldNameLabelText.Text = _loc.Get("CloudWorldNameLabel");
@@ -813,6 +814,9 @@ public partial class MainWindow : Window
             return;
         }
 
+        var hasRclone = RcloneCloudStorageProvider.ResolveRcloneExecutable() is not null;
+        InstallRcloneButton.Visibility = hasRclone ? Visibility.Collapsed : Visibility.Visible;
+
         if (_isCloudConnected)
         {
             pillBorder.Background = MakeBrush("#0F241E");
@@ -823,13 +827,24 @@ public partial class MainWindow : Window
         }
         else
         {
-            var hasRclone = RcloneCloudStorageProvider.ResolveRcloneExecutable() is not null;
             pillBorder.Background = MakeBrush("#261D10");
             pillBorder.BorderBrush = MakeBrush("#593F16");
             dot.Fill = MakeBrush("#F59E0B");
             text.Text = hasRclone ? _loc.Get("StatusNotConnected") : _loc.Get("StatusRcloneMissing");
             text.Foreground = MakeBrush("#FCD34D");
         }
+    }
+
+    private async void OnInstallRcloneClick(object sender, RoutedEventArgs e)
+    {
+        await RunOperationAsync("Install rclone", async ct =>
+        {
+            _phaseProgress.Report(new OperationPhaseUpdate(1, 1, "PhaseInstallingRclone"));
+            AppendLog("[Cloud] Downloading and installing rclone.exe from downloads.rclone.org...");
+            var installedPath = await RcloneCloudStorageProvider.InstallRcloneAsync(ct);
+            AppendLog($"[Cloud] Installed rclone.exe at: {installedPath}");
+            Dispatcher.Invoke(UpdateCloudBadge);
+        });
     }
 
     private async void OnConnectCloudClick(object sender, RoutedEventArgs e)
@@ -1424,6 +1439,7 @@ public partial class MainWindow : Window
     private void SetBusy(bool busy)
     {
         _isBusy = busy;
+        InstallRcloneButton.IsEnabled = !busy;
         SetupWizardButton.IsEnabled = !busy;
         ConnectCloudButton.IsEnabled = !busy;
         CheckCloudButton.IsEnabled = !busy;
