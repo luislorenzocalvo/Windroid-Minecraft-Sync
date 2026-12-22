@@ -3,20 +3,21 @@
 # 🌍 Windroid Minecraft Sync (WMSync)
 
 ![License](https://img.shields.io/badge/License-GPL_v3-blue.svg)
-![Status](https://img.shields.io/badge/Status-Pre--release_v0.5.1-orange.svg)
+![Status](https://img.shields.io/badge/Status-Release_v1.0.0-brightgreen.svg)
 ![.NET](https://img.shields.io/badge/.NET_8_WPF-512BD4?style=flat&logo=dotnet&logoColor=white)
+![Android](https://img.shields.io/badge/Android_Compose-3DDC84?style=flat&logo=android&logoColor=white)
 ![PowerShell](https://img.shields.io/badge/PowerShell-%235391FE.svg?style=flat&logo=powershell&logoColor=white)
 
-**Windroid Minecraft Sync** is a per-platform publish, backup, and import tool for moving Minecraft Bedrock worlds between Windows and Android devices using OneDrive as a shared transfer medium.
+**Windroid Minecraft Sync** is a cross-platform publish, backup, and import tool for moving Minecraft Bedrock worlds between **Windows** and **Android** devices using OneDrive (`rclone`) as a shared transfer medium.
 
-> **⚠️ Current Status (`v0.5.1` Pre-release):** The native **Windows Desktop App** (`windows-app/WMSync.Windows`, .NET 8 WPF) now features a fully polished Minecraft-themed dark UI with animations, a custom app icon, a guided first-launch Setup Wizard with one-click `rclone` installation, real-time operation phase progress (`Step X / Y`), safe local backup restoration, background cloud update detection (`New` badge), publish conflict warnings, multi-world cloud mapping, and Activity Log filters. Cross-device import is implemented and unit-tested, awaiting end-to-end validation with the upcoming Android v1 app. Legacy CLI scripts (`v0.3.2`) remain available below. This project provides **manual per-platform publish and import** workflows, **not** automatic background bidirectional synchronization or automatic conflict merging.
+> **✅ Current Status (`v1.0.0` Release):** Both native clients — the **Windows Desktop App** (`windows-app/WMSync.Windows`, .NET 8 WPF) and the **Android App** (`android-app/`, Kotlin + Jetpack Compose with Shizuku & embedded `rclone`) — are complete and verified on real devices. They share the Option B cloud layout (`MinecraftSync/<WorldName>/snapshots/` & `archive/`), strict v0.3.2 integrity verification (`.manifest.json` + `.READY` + SHA-256), multi-world cloud mapping, and 7-language parity (`en`, `es`, `pt`, `it`, `ru`, `zh`, `ja`). Legacy CLI scripts (`v0.3.2`) remain available below. This project provides **manual per-platform publish and import** workflows, **not** automatic background bidirectional synchronization or automatic conflict merging.
 
-## 🖥️ Windows Desktop App (`windows-app/`) — v0.5.1 Pre-release
+## 🖥️ Windows Desktop App (`windows-app/`) — v1.0.0
 
 A native **C# / .NET 8 WPF** client (`windows-app/WMSync.Windows`) that wraps the verified publish/import/backup pipeline in a user-friendly desktop interface.
 
 ### Download & Run (Just Double-Click!)
-1. Download **`WMSync-Windows-v0.5.1-win-x64.exe`** directly from this repository or from the [Releases](https://github.com/luislorenzocalvo/Windroid-Minecraft-Sync/releases/tag/v0.5.1) page.
+1. Download **`WMSync-Windows-v1.0.0-win-x64.exe`** from the [v1.0.0 Release](https://github.com/luislorenzocalvo/Windroid-Minecraft-Sync/releases/tag/v1.0.0) page.
 2. **Double-click** `WMSync-Windows-v0.5.1-win-x64.exe` to open it.
    - **No .NET installation required** (self-contained single-file executable).
    - **Local Backups & Restore** work immediately with no extra setup.
@@ -50,6 +51,34 @@ dotnet test .\windows-app\WMSync.Windows.Tests\WMSync.Windows.Tests.csproj
 - **Quick Folders:** One-click buttons to open **Local Backups**, the **Minecraft Worlds** folder, and **OneDrive** in the browser.
 - **7 UI Languages:** Full localization parity across English (`en`), Spanish (`es`), Portuguese (`pt`), Italian (`it`), Russian (`ru`), Chinese (`zh`), and Japanese (`ja`).
 - **Diagnostics & Filterable Activity Log:** Friendly status banner with suggested fixes on the main screen, plus a 4-column color-coded **Activity Log** (`Timestamp | Level | [Source] | Message`) with level filters (`All`, `OK`, `Warn`, `Err`, `Info`), search box, and Copy / Clear.
+
+---
+
+## 📱 Android App (`android-app/`) — v1.0.0
+
+A native **Kotlin + Jetpack Compose** client (`android-app/`) with **embedded ARM64 `rclone`** and **Shizuku AIDL `UserService`** — no Termux or manual scripts required.
+
+### Download & Setup
+1. Download and install **`WMSync-Android-v1.0.0-arm64.apk`** from the [v1.0.0 Release](https://github.com/luislorenzocalvo/Windroid-Minecraft-Sync/releases/tag/v1.0.0) page.
+2. Install and start [Shizuku](https://shizuku.rikka.app/) via Wireless Debugging (required on Android 11+ to read `Android/data/com.mojang.minecraftpe/...`).
+3. On first launch, the **3-step Setup Wizard** opens automatically to walk you through **Shizuku**, **OneDrive** (in-app sign-in), and **World selection**.
+
+### Key Features
+- **In-App OneDrive OAuth (`WebView`) & Automatic `drive_id` Resolution:** Keeps WMSync in the foreground during Microsoft sign-in (preventing Android/HyperOS from freezing `librclone.so`), resolves `drive_id` via Microsoft Graph `/v1.0/me/drive`, and writes a complete `rclone.conf`.
+- **Two-Phase Verified Android Import:** Downloads and strictly verifies `.mcworld` + `.manifest.json` + `.READY` (SHA-256, size, ZIP integrity), opens the world in Minecraft, and only moves the cloud snapshot to `archive/` after confirming a new folder appeared in `minecraftWorlds`.
+- **Visual World Selector & Multi-World Cloud Mapping:** Displays real world names and thumbnails via Shizuku, persists per-world cloud folder mappings (`worldCloudMappings`), disambiguates duplicate names, and scans all cloud worlds when importing.
+- **Full Feature Parity with Windows:** Includes **Restore Backup (N)** via verified `.mcworld` launch, real-time **`Step X / Y`** phase progress, background **`New`** badge on **Import**, **Publish Conflict** dialog, filterable/searchable **Activity Log** (`All`, `OK`, `Warn`, `Err`, `Info`), **Copy Device ID**, **Report an Issue** / **View Releases** links, and rotation-safe state preservation.
+- **Custom 4×4 Grass Block Adaptive Icon & 7 Languages:** Matches the Windows logo and automatically detects the device language (`auto`) across `en`, `es`, `pt`, `it`, `ru`, `zh`, and `ja`.
+
+### Build from Source (Developers Only)
+Requires **JDK 21** and the **Android SDK (`platforms/android-35`, `build-tools/35.0.0`)**:
+```powershell
+# 1. Fetch embedded ARM64 librclone.so
+.\android-app\scripts\fetch-rclone-android.ps1
+# 2. Run unit tests and build debug APK
+Set-Location .\android-app
+.\gradlew.bat testDebugUnitTest assembleDebug --no-daemon
+```
 
 ---
 

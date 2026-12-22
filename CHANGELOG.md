@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.0] - 2026-12-22
+
+First stable cross-platform release uniting the **Windows Desktop App (.NET 8 WPF)** and **Android App (Kotlin + Jetpack Compose)** on the shared Option B cloud layout (`MinecraftSync/<WorldName>/snapshots/` & `archive/`).
+
+### Added
+- **Android v1.0.0 App (`android-app/`):** Merged `feature/android-app` into `main` with full real-device verified support:
+  - **Shizuku AIDL `UserService`:** Privileged read/staging access to `Android/data/com.mojang.minecraftpe/...` using `externalCacheDir` staging (accessible to Shizuku's `shell` UID 2000).
+  - **Embedded ARM64 `rclone` Provider:** In-app `WebView` OneDrive OAuth (preventing background process freezes on Android/HyperOS), `SSL_CERT_DIR` / `XDG_*` configuration, automatic Microsoft Graph `/v1.0/me/drive` `drive_id` resolution, direct `rclone.conf` writer, and diagnostic connection checks.
+  - **Two-Phase Android Import:** Strict v0.3.2 verification (`.READY` + `.manifest.json` + SHA-256 + ZIP integrity), opens `.mcworld` directly in Minecraft, and archives the cloud snapshot only after confirming a new folder appeared in `minecraftWorlds`.
+  - **Full Parity with Windows v0.5.x:** Auto-opening 3-step Setup Wizard (`hasCompletedInitialSetup`), local backup & **Restore Backup (N)** via verified `.mcworld` launch, real-time **`Step X / Y`** phase progress, background **`New`** cloud update badge, **Publish Conflict** dialog, multi-world cloud mapping (`worldCloudMappings` + `WorldNameHelper`), filterable/searchable **Activity Log**, **Copy Device ID**, **View Releases** / **Report an Issue** buttons, and 7-language parity with `auto` system language detection.
+  - **Adaptive Icon & Rotation Safety:** Matching 4×4 pixel Minecraft Grass Block adaptive launcher icon and `android:configChanges` so screen rotation preserves logs and state.
+  - **Unit Tests:** JUnit suite covering contract validation, multi-device publish, two-phase import, multi-world mapping, localization parity, `ErrorHelper`, local backup restore, monotonic phase reporting, and `rclone.conf` INI upsert.
+- **Release Assets:** Published `WMSync-Windows-v1.0.0-win-x64.exe` (self-contained single-file Windows executable) and `WMSync-Android-v1.0.0-arm64.apk` (Android ARM64 APK with bundled `librclone.so`).
+
 ## [0.5.1] - 2026-12-22
 
 ### Added
