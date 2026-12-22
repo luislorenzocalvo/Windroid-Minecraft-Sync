@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 4x4 Minecraft Grass Block centered inside the 66dp adaptive icon safe zone (offset 22,22, cell 16x16 = 64x64) -->
+    <!-- Row 0 (grass top) -->
+    <path android:fillColor="#34D399" android:pathData="M22,22h16v16h-16z" />
+    <path android:fillColor="#10B981" android:pathData="M38,22h16v16h-16z" />
+    <path android:fillColor="#22C55E" android:pathData="M54,22h16v16h-16z" />
+    <path android:fillColor="#10B981" android:pathData="M70,22h16v16h-16z" />
+    <!-- Row 1 (overhang) -->
+    <path android:fillColor="#059669" android:pathData="M22,38h16v16h-16z" />
+    <path android:fillColor="#6B442A" android:pathData="M38,38h16v16h-16z" />
+    <path android:fillColor="#10B981" android:pathData="M54,38h16v16h-16z" />
+    <path android:fillColor="#059669" android:pathData="M70,38h16v16h-16z" />
+    <!-- Row 2 (dirt) -->
+    <path android:fillColor="#7C5236" android:pathData="M22,54h16v16h-16z" />
+    <path android:fillColor="#593924" android:pathData="M38,54h16v16h-16z" />
+    <path android:fillColor="#6E472D" android:pathData="M54,54h16v16h-16z" />
+    <path android:fillColor="#4D311E" android:pathData="M70,54h16v16h-16z" />
+    <!-- Row 3 (dirt base) -->
+    <path android:fillColor="#593924" android:pathData="M22,70h16v16h-16z" />
+    <path android:fillColor="#6B442A" android:pathData="M38,70h16v16h-16z" />
+    <path android:fillColor="#4D311E" android:pathData="M54,70h16v16h-16z" />
+    <path android:fillColor="#634028" android:pathData="M70,70h16v16h-16z" />
+</vector>
