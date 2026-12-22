@@ -14,6 +14,7 @@ public sealed class AppSettings
 
     public string? SelectedWorldPath { get; set; }
     public string CloudWorldName { get; set; } = "MyWorld";
+    public Dictionary<string, string> WorldCloudMappings { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public string RemoteName { get; set; } = "onedrive";
     public string BackupsRoot { get; set; } = DefaultBackupsRoot;
     public int KeepLocalBackups { get; set; } = 3;
@@ -23,4 +24,5 @@ public sealed class AppSettings
     public string DeviceId { get; set; } = string.Empty;
     public string DeviceName { get; set; } = Environment.MachineName;
     public string Language { get; set; } = "auto";
+    public bool HasCompletedInitialSetup { get; set; }
 }

@@ -350,6 +350,97 @@ public sealed partial class WorldPackageService
         }
     }
 
+    public void ExtractMcworldToNewFolder(string archivePath, string destinationWorld, string stamp)
+    {
+        var parent = Path.GetDirectoryName(destinationWorld)
+            ?? throw new InvalidOperationException("Invalid destination world path.");
+        if (Directory.Exists(destinationWorld))
+        {
+            throw new IOException($"Destination world folder already exists: {destinationWorld}");
+        }
+
+        Directory.CreateDirectory(parent);
+        var stageRoot = Path.Combine(parent, $".minecraft_import_new_{stamp}");
+        var extractRoot = Path.Combine(stageRoot, "extracted");
+        var stageWorld = Path.Combine(stageRoot, "validated_world");
+        Directory.CreateDirectory(extractRoot);
+
+        try
+        {
+            ZipFile.ExtractToDirectory(archivePath, extractRoot);
+            var sourceRoot = FindWorldRoot(extractRoot);
+            CopyWorldVerified(sourceRoot, stageWorld);
+            MoveDirectoryWithRetry(stageWorld, destinationWorld);
+            AssertWorldValid(destinationWorld);
+        }
+        finally
+        {
+            try { DeleteDirectoryForce(stageRoot); } catch { }
+        }
+    }
+
+    public void RestoreWorldFromFolderSafely(string backupFolderPath, string destinationWorld, string stamp, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        AssertWorldValid(backupFolderPath);
+
+        var parent = Path.GetDirectoryName(destinationWorld)
+            ?? throw new InvalidOperationException("Invalid destination world path.");
+        var stageRoot = Path.Combine(parent, $".minecraft_restore_{stamp}");
+        var stageWorld = Path.Combine(stageRoot, "validated_world");
+        var previousWorld = Path.Combine(parent, $".minecraft_previous_{stamp}");
+        var originalMoved = false;
+
+        Directory.CreateDirectory(stageRoot);
+        try
+        {
+            CopyWorldVerified(backupFolderPath, stageWorld, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (Directory.Exists(destinationWorld))
+            {
+                MoveDirectoryWithRetry(destinationWorld, previousWorld);
+                originalMoved = true;
+            }
+
+            try
+            {
+                CopyWorldVerified(stageWorld, destinationWorld, cancellationToken);
+            }
+            catch
+            {
+                if (originalMoved && Directory.Exists(destinationWorld))
+                {
+                    try { DeleteDirectoryForce(destinationWorld); } catch { }
+                }
+                if (originalMoved && Directory.Exists(previousWorld))
+                {
+                    MoveDirectoryWithRetry(previousWorld, destinationWorld);
+                    originalMoved = false;
+                }
+                throw;
+            }
+
+            if (originalMoved && Directory.Exists(previousWorld))
+            {
+                DeleteDirectoryForce(previousWorld);
+                originalMoved = false;
+            }
+        }
+        catch
+        {
+            if (originalMoved && Directory.Exists(previousWorld) && !Directory.Exists(destinationWorld))
+            {
+                try { Directory.Move(previousWorld, destinationWorld); } catch { }
+            }
+            throw;
+        }
+        finally
+        {
+            try { DeleteDirectoryForce(stageRoot); } catch { }
+        }
+    }
+
     public int PruneOldBackups(string backupsDir, int keep)
     {
         if (!Directory.Exists(backupsDir))

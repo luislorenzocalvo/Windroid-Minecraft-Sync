@@ -108,6 +108,41 @@ public sealed class RcloneCloudStorageProvider : ICloudStorageProvider
         }
     }
 
+    public async Task<IReadOnlyList<string>> ListRemoteDirectoriesAsync(string remoteFolder, CancellationToken cancellationToken = default)
+    {
+        var exe = RequireRcloneExecutable();
+        var result = await RunRcloneAsync(exe, ["lsjson", BuildRemotePath(remoteFolder), "--dirs-only"], cancellationToken);
+        if (result.ExitCode != 0)
+        {
+            if (result.StdErr.Contains("directory not found", StringComparison.OrdinalIgnoreCase) ||
+                result.StdErr.Contains("not found", StringComparison.OrdinalIgnoreCase))
+            {
+                return Array.Empty<string>();
+            }
+            throw new InvalidOperationException($"rclone lsjson --dirs-only failed: {result.StdErr}");
+        }
+
+        var json = result.StdOut.Trim();
+        if (string.IsNullOrWhiteSpace(json) || json == "[]")
+        {
+            return Array.Empty<string>();
+        }
+
+        using var doc = JsonDocument.Parse(json);
+        var list = new List<string>();
+        foreach (var item in doc.RootElement.EnumerateArray())
+        {
+            var name = item.TryGetProperty("Name", out var nameProp) ? nameProp.GetString() : null;
+            if (!string.IsNullOrWhiteSpace(name))
+            {
+                list.Add(name);
+            }
+        }
+
+        list.Sort(StringComparer.OrdinalIgnoreCase);
+        return list;
+    }
+
     public async Task<IReadOnlyList<RemoteFileEntry>> ListRemoteFilesAsync(string remoteFolder, CancellationToken cancellationToken = default)
     {
         var exe = RequireRcloneExecutable();

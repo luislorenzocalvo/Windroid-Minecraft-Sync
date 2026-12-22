@@ -14,6 +14,7 @@ public interface ICloudStorageProvider
     Task DisconnectAsync(CancellationToken cancellationToken = default);
 
     Task EnsureDirectoryAsync(string remoteFolder, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<string>> ListRemoteDirectoriesAsync(string remoteFolder, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<RemoteFileEntry>> ListRemoteFilesAsync(string remoteFolder, CancellationToken cancellationToken = default);
     Task UploadFileAsync(string localPath, string remotePath, CancellationToken cancellationToken = default);
     Task DownloadFileAsync(string remotePath, string localPath, CancellationToken cancellationToken = default);

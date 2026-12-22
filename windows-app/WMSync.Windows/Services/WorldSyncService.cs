@@ -30,14 +30,17 @@ public sealed class WorldSyncService
     public async Task BackupAsync(
         AppSettings settings,
         IProgress<string> log,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IProgress<OperationPhaseUpdate>? phaseProgress = null)
     {
         await Task.Run(() =>
         {
             cancellationToken.ThrowIfCancellationRequested();
             var worldPath = RequireValidWorldAndClosedGame(settings);
+            phaseProgress?.Report(new OperationPhaseUpdate(1, 2, "PhaseCreatingBackup"));
             var stamp = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss-fff");
             var backupDir = CreateTimestampedBackup(worldPath, settings, stamp, log, cancellationToken);
+            phaseProgress?.Report(new OperationPhaseUpdate(2, 2, "PhasePruningBackups"));
             var pruned = _pkg.PruneOldBackups(Path.GetDirectoryName(backupDir)!, settings.KeepLocalBackups);
             if (pruned > 0)
             {
@@ -47,11 +50,91 @@ public sealed class WorldSyncService
         }, cancellationToken);
     }
 
+    public IReadOnlyList<LocalBackupInfo> ListLocalBackups(AppSettings settings)
+    {
+        var rawName = settings.CloudWorldName?.Trim();
+        if (string.IsNullOrWhiteSpace(rawName) || string.IsNullOrWhiteSpace(settings.BackupsRoot))
+        {
+            return [];
+        }
+
+        string worldName;
+        try
+        {
+            worldName = ValidateCloudWorldName(rawName);
+        }
+        catch
+        {
+            return [];
+        }
+
+        var results = new List<LocalBackupInfo>();
+        var worldBackupsDir = Path.Combine(settings.BackupsRoot, worldName);
+
+        var recoveryDir = Path.Combine(worldBackupsDir, "ImportRecovery");
+        if (Directory.Exists(recoveryDir) &&
+            File.Exists(Path.Combine(recoveryDir, "level.dat")) &&
+            Directory.Exists(Path.Combine(recoveryDir, "db")))
+        {
+            results.Add(new LocalBackupInfo(
+                Name: "ImportRecovery",
+                FolderPath: recoveryDir,
+                ModifiedAt: Directory.GetLastWriteTime(recoveryDir),
+                IsImportRecovery: true));
+        }
+
+        var initialDir = Path.Combine(worldBackupsDir, "initial");
+        if (Directory.Exists(initialDir))
+        {
+            var folders = Directory.GetDirectories(initialDir)
+                .Select(d => new DirectoryInfo(d))
+                .Where(di => !di.Name.StartsWith('.') &&
+                             File.Exists(Path.Combine(di.FullName, "level.dat")) &&
+                             Directory.Exists(Path.Combine(di.FullName, "db")))
+                .OrderByDescending(di => di.Name, StringComparer.Ordinal);
+
+            foreach (var di in folders)
+            {
+                results.Add(new LocalBackupInfo(
+                    Name: di.Name,
+                    FolderPath: di.FullName,
+                    ModifiedAt: di.LastWriteTime,
+                    IsImportRecovery: false));
+            }
+        }
+
+        return results;
+    }
+
+    public async Task RestoreLocalBackupAsync(
+        AppSettings settings,
+        string backupFolderPath,
+        IProgress<string> log,
+        CancellationToken cancellationToken = default,
+        IProgress<OperationPhaseUpdate>? phaseProgress = null)
+    {
+        await Task.Run(() =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            phaseProgress?.Report(new OperationPhaseUpdate(1, 2, "PhaseValidatingBackup"));
+            var worldPath = RequireValidWorldAndClosedGame(settings);
+            _pkg.AssertWorldValid(backupFolderPath);
+
+            phaseProgress?.Report(new OperationPhaseUpdate(2, 2, "PhaseRestoringWorld"));
+            var stamp = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss-fff");
+            var backupName = Path.GetFileName(backupFolderPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            log.Report($"[Restore] Restoring '{backupName}' with rollback protection...");
+            _pkg.RestoreWorldFromFolderSafely(backupFolderPath, worldPath, stamp, cancellationToken);
+            log.Report($"[Restore] Completed and verified successfully from '{backupName}'.");
+        }, cancellationToken);
+    }
+
     public async Task PublishAsync(
         AppSettings settings,
         ICloudStorageProvider cloud,
         IProgress<string> log,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IProgress<OperationPhaseUpdate>? phaseProgress = null)
     {
         var worldPath = RequireValidWorldAndClosedGame(settings);
         var worldName = RequireCloudWorldName(settings);
@@ -69,11 +152,15 @@ public sealed class WorldSyncService
         var stageDir = Path.Combine(Path.GetTempPath(), $"WMSync_Publish_{stamp}");
         Directory.CreateDirectory(stageDir);
 
+        var totalSteps = settings.CreateLocalBackup ? 5 : 4;
+        var step = 0;
+
         try
         {
             var sourceForPack = worldPath;
             if (settings.CreateLocalBackup)
             {
+                phaseProgress?.Report(new OperationPhaseUpdate(++step, totalSteps, "PhaseCreatingBackup"));
                 sourceForPack = await Task.Run(() => CreateTimestampedBackup(worldPath, settings, stamp, log, cancellationToken), cancellationToken);
             }
 
@@ -86,6 +173,7 @@ public sealed class WorldSyncService
             var localManifest = Path.Combine(stageDir, manifestLeaf);
             var localReady = Path.Combine(stageDir, readyLeaf);
 
+            phaseProgress?.Report(new OperationPhaseUpdate(++step, totalSteps, "PhasePackaging"));
             log.Report("[Publish] Packaging and verifying .mcworld locally...");
             await Task.Run(() => _pkg.CreateVerifiedMcworld(sourceForPack, localMcworld, stageDir, cancellationToken), cancellationToken);
 
@@ -93,12 +181,13 @@ public sealed class WorldSyncService
             var sha256 = _pkg.ComputeSha256(localMcworld);
             var createdAt = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
 
+            var displayName = WorldDiscoveryService.GetWorldDisplayName(worldPath);
             var manifest = new WorldManifest(
                 SchemaVersion: 1,
                 Operation: "windows_publish",
                 CreatedAt: createdAt,
                 Platform: "windows",
-                World: new WorldMetadata(worldName, Path.GetFileName(worldPath)),
+                World: new WorldMetadata(worldName, Path.GetFileName(worldPath), displayName),
                 Snapshot: new SnapshotInfo(mcworldLeaf, sizeBytes, sha256, "mcworld"),
                 DeviceId: deviceId,
                 DeviceName: deviceName);
@@ -108,11 +197,13 @@ public sealed class WorldSyncService
             File.WriteAllText(localReady, JsonSerializer.Serialize(ready, JsonOptions));
 
             var remoteSnapshots = $"MinecraftSync/{worldName}/snapshots";
+            phaseProgress?.Report(new OperationPhaseUpdate(++step, totalSteps, "PhaseUploading"));
             log.Report($"[Publish] Ensuring remote directory '{remoteSnapshots}'...");
             await cloud.EnsureDirectoryAsync(remoteSnapshots, cancellationToken);
 
             log.Report($"[Publish] Uploading {mcworldLeaf}...");
             await cloud.UploadFileAsync(localMcworld, $"{remoteSnapshots}/{mcworldLeaf}", cancellationToken);
+            phaseProgress?.Report(new OperationPhaseUpdate(++step, totalSteps, "PhaseVerifyingCloud"));
             await cloud.VerifyRemoteMatchesLocalAsync(localMcworld, $"{remoteSnapshots}/{mcworldLeaf}", cancellationToken);
 
             log.Report($"[Publish] Uploading {manifestLeaf}...");
@@ -125,6 +216,7 @@ public sealed class WorldSyncService
 
             // Safe swap: only after the new snapshot and .READY are verified in cloud,
             // remove previous snapshot(s) belonging exclusively to this same device_id.
+            phaseProgress?.Report(new OperationPhaseUpdate(++step, totalSteps, "PhaseCleaningCloud"));
             try
             {
                 await PrunePreviousOwnDeviceSnapshotsAsync(remoteSnapshots, mcworldLeaf, deviceId, stageDir, cloud, log, cancellationToken);
@@ -152,12 +244,46 @@ public sealed class WorldSyncService
         }
     }
 
-    public async Task<IReadOnlyList<RemoteSnapshotInfo>> ListRemoteSnapshotsAsync(
+    public async Task<IReadOnlyList<string>> ListCloudWorldsAsync(
+        ICloudStorageProvider cloud,
+        CancellationToken cancellationToken = default)
+    {
+        if (!await cloud.IsConnectedAsync(cancellationToken))
+        {
+            throw new InvalidOperationException($"Cloud provider '{cloud.DisplayName}' is not connected.");
+        }
+
+        return await cloud.ListRemoteDirectoriesAsync("MinecraftSync", cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<RemoteSnapshotInfo>> ListAllRemoteSnapshotsAsync(
         AppSettings settings,
         ICloudStorageProvider cloud,
         CancellationToken cancellationToken = default)
     {
-        var worldName = RequireCloudWorldName(settings);
+        var cloudWorlds = await ListCloudWorldsAsync(cloud, cancellationToken);
+        var all = new List<RemoteSnapshotInfo>();
+        foreach (var cloudWorld in cloudWorlds)
+        {
+            var snapshots = await ListRemoteSnapshotsAsync(settings, cloud, cancellationToken, cloudWorld);
+            all.AddRange(snapshots);
+        }
+
+        return all
+            .OrderByDescending(s => DateTimeOffset.TryParse(s.CreatedAt, out var dt) ? dt : s.ModifiedAt)
+            .ThenByDescending(s => s.ModifiedAt)
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<RemoteSnapshotInfo>> ListRemoteSnapshotsAsync(
+        AppSettings settings,
+        ICloudStorageProvider cloud,
+        CancellationToken cancellationToken = default,
+        string? cloudWorldNameOverride = null)
+    {
+        var worldName = string.IsNullOrWhiteSpace(cloudWorldNameOverride)
+            ? RequireCloudWorldName(settings)
+            : cloudWorldNameOverride.Trim();
         if (!await cloud.IsConnectedAsync(cancellationToken))
         {
             throw new InvalidOperationException($"Cloud provider '{cloud.DisplayName}' is not connected.");
@@ -216,7 +342,11 @@ public sealed class WorldSyncService
                         CreatedAt: manifest.CreatedAt,
                         ModifiedAt: item.ModifiedAt,
                         SizeBytes: manifest.Snapshot.SizeBytes > 0 ? manifest.Snapshot.SizeBytes : item.SizeBytes,
-                        IsCurrentDevice: isCurrentDevice));
+                        IsCurrentDevice: isCurrentDevice,
+                        CloudWorldName: worldName,
+                        WorldDisplayName: !string.IsNullOrWhiteSpace(manifest.World.DisplayName)
+                            ? manifest.World.DisplayName
+                            : manifest.World.Name));
                 }
                 catch
                 {
@@ -243,7 +373,8 @@ public sealed class WorldSyncService
         ICloudStorageProvider cloud,
         IProgress<string> log,
         CancellationToken cancellationToken = default,
-        string? targetMcworldName = null)
+        string? targetMcworldName = null,
+        IProgress<OperationPhaseUpdate>? phaseProgress = null)
     {
         var worldPath = RequireValidWorldAndClosedGame(settings);
         var worldName = RequireCloudWorldName(settings);
@@ -252,6 +383,9 @@ public sealed class WorldSyncService
         {
             throw new InvalidOperationException($"Cloud provider '{cloud.DisplayName}' is not connected.");
         }
+
+        var totalSteps = settings.CreateLocalBackup ? 5 : 4;
+        var step = 0;
 
         var remoteSnapshots = $"MinecraftSync/{worldName}/snapshots";
         var remoteArchive = $"MinecraftSync/{worldName}/archive";
@@ -375,10 +509,12 @@ public sealed class WorldSyncService
             var localManifest = selectedLocalManifest;
             var localReady = Path.Combine(stageDir, readyName);
 
+            phaseProgress?.Report(new OperationPhaseUpdate(++step, totalSteps, "PhaseDownloading"));
             log.Report($"[Import] Downloading {mcworldName} and READY...");
             await cloud.DownloadFileAsync($"{remoteSnapshots}/{mcworldName}", localMcworld, cancellationToken);
             await cloud.DownloadFileAsync($"{remoteSnapshots}/{readyName}", localReady, cancellationToken);
 
+            phaseProgress?.Report(new OperationPhaseUpdate(++step, totalSteps, "PhaseVerifyingPackage"));
             log.Report("[Import] Verifying v0.3.2 contract (SHA-256, size, and ZIP structure)...");
             await Task.Run(() =>
             {
@@ -388,9 +524,11 @@ public sealed class WorldSyncService
 
             if (settings.CreateLocalBackup)
             {
+                phaseProgress?.Report(new OperationPhaseUpdate(++step, totalSteps, "PhaseCreatingBackup"));
                 await Task.Run(() => CreateTimestampedBackup(worldPath, settings, stamp, log, cancellationToken), cancellationToken);
             }
 
+            phaseProgress?.Report(new OperationPhaseUpdate(++step, totalSteps, "PhaseInstallingWorld"));
             var recoveryPath = Path.Combine(settings.BackupsRoot, worldName, "ImportRecovery");
             log.Report($"[Import] Updating durable ImportRecovery at '{recoveryPath}'...");
             await Task.Run(() => _pkg.UpdateImportRecovery(worldPath, recoveryPath, stamp, cancellationToken), cancellationToken);
@@ -398,6 +536,7 @@ public sealed class WorldSyncService
             log.Report("[Import] Installing world with rollback protection...");
             await Task.Run(() => _pkg.ImportMcworldSafely(localMcworld, worldPath, stamp), cancellationToken);
 
+            phaseProgress?.Report(new OperationPhaseUpdate(++step, totalSteps, "PhaseArchivingCloud"));
             try
             {
                 if (settings.ArchiveImportedSnapshots)
@@ -425,6 +564,191 @@ public sealed class WorldSyncService
             }
 
             log.Report("[Import] Completed and verified successfully.");
+        }
+        finally
+        {
+            if (Directory.Exists(stageDir))
+            {
+                try { Directory.Delete(stageDir, recursive: true); } catch { }
+            }
+        }
+    }
+
+    public async Task<string> ImportAsNewWorldAsync(
+        AppSettings settings,
+        ICloudStorageProvider cloud,
+        string cloudWorldName,
+        string worldsRootDirectory,
+        IProgress<string> log,
+        CancellationToken cancellationToken = default,
+        string? targetMcworldName = null,
+        IProgress<OperationPhaseUpdate>? phaseProgress = null)
+    {
+        var runningProcess = _pkg.GetRunningMinecraftProcessInfo();
+        if (runningProcess is not null)
+        {
+            throw new InvalidOperationException($"Minecraft appears to be running ({runningProcess}). Close the game completely before syncing.");
+        }
+
+        if (string.IsNullOrWhiteSpace(worldsRootDirectory) || !Directory.Exists(worldsRootDirectory))
+        {
+            throw new DirectoryNotFoundException($"Minecraft worlds directory does not exist: {worldsRootDirectory}");
+        }
+
+        var worldName = ValidateCloudWorldName(cloudWorldName);
+        if (!await cloud.IsConnectedAsync(cancellationToken))
+        {
+            throw new InvalidOperationException($"Cloud provider '{cloud.DisplayName}' is not connected.");
+        }
+
+        var remoteSnapshots = $"MinecraftSync/{worldName}/snapshots";
+        var remoteArchive = $"MinecraftSync/{worldName}/archive";
+        log.Report($"[Import] Listing remote snapshots in '{remoteSnapshots}'...");
+        var entries = await cloud.ListRemoteFilesAsync(remoteSnapshots, cancellationToken);
+
+        var byName = entries.ToDictionary(e => e.Name, StringComparer.Ordinal);
+        var readyCandidates = entries
+            .Where(e => e.Name.EndsWith(".mcworld", StringComparison.OrdinalIgnoreCase) &&
+                        byName.ContainsKey($"{e.Name}.READY"))
+            .OrderByDescending(e => e.ModifiedAt)
+            .ToList();
+
+        if (readyCandidates.Count == 0)
+        {
+            throw new InvalidOperationException($"No .READY snapshots found in '{remoteSnapshots}'.");
+        }
+
+        var stamp = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss-fff");
+        var stageDir = Path.Combine(Path.GetTempPath(), $"WMSync_ImportNew_{stamp}");
+        Directory.CreateDirectory(stageDir);
+
+        try
+        {
+            RemoteFileEntry? selected = null;
+            WorldManifest? selectedManifest = null;
+            string? selectedLocalManifest = null;
+            var currentDeviceId = settings.DeviceId?.Trim() ?? string.Empty;
+
+            if (!string.IsNullOrWhiteSpace(targetMcworldName))
+            {
+                selected = readyCandidates.FirstOrDefault(c =>
+                    string.Equals(c.Name, targetMcworldName, StringComparison.OrdinalIgnoreCase));
+                if (selected is null)
+                {
+                    throw new InvalidOperationException($"Selected snapshot '{targetMcworldName}' is no longer ready in '{remoteSnapshots}'.");
+                }
+
+                var targetManifestName = $"{selected.Name}.manifest.json";
+                if (!byName.ContainsKey(targetManifestName))
+                {
+                    throw new InvalidDataException($"Missing required '{targetManifestName}' alongside '{selected.Name}.READY'.");
+                }
+
+                selectedLocalManifest = Path.Combine(stageDir, targetManifestName);
+                await cloud.DownloadFileAsync($"{remoteSnapshots}/{targetManifestName}", selectedLocalManifest, cancellationToken);
+                selectedManifest = JsonSerializer.Deserialize<WorldManifest>(File.ReadAllText(selectedLocalManifest), JsonOptions)
+                    ?? throw new InvalidDataException($"Malformed manifest '{targetManifestName}'.");
+            }
+            else
+            {
+                foreach (var candidate in readyCandidates)
+                {
+                    var candidateManifestName = $"{candidate.Name}.manifest.json";
+                    if (!byName.ContainsKey(candidateManifestName))
+                    {
+                        throw new InvalidDataException($"Missing required '{candidateManifestName}' alongside '{candidate.Name}.READY'.");
+                    }
+
+                    var candidateLocalManifest = Path.Combine(stageDir, candidateManifestName);
+                    await cloud.DownloadFileAsync($"{remoteSnapshots}/{candidateManifestName}", candidateLocalManifest, cancellationToken);
+                    var manifest = JsonSerializer.Deserialize<WorldManifest>(File.ReadAllText(candidateLocalManifest), JsonOptions)
+                        ?? throw new InvalidDataException($"Malformed manifest '{candidateManifestName}'.");
+
+                    var isOwnDevice = !string.IsNullOrWhiteSpace(currentDeviceId) &&
+                                      !string.IsNullOrWhiteSpace(manifest.DeviceId) &&
+                                      string.Equals(manifest.DeviceId, currentDeviceId, StringComparison.OrdinalIgnoreCase);
+                    if (isOwnDevice)
+                    {
+                        continue;
+                    }
+
+                    selected = candidate;
+                    selectedManifest = manifest;
+                    selectedLocalManifest = candidateLocalManifest;
+                    break;
+                }
+
+                if (selected is null || selectedManifest is null || selectedLocalManifest is null)
+                {
+                    throw new InvalidOperationException($"No snapshot from another device was found in '{remoteSnapshots}'.");
+                }
+            }
+
+            var mcworldName = selected.Name;
+            var manifestName = $"{mcworldName}.manifest.json";
+            var readyName = $"{mcworldName}.READY";
+
+            var localMcworld = Path.Combine(stageDir, mcworldName);
+            var localManifest = selectedLocalManifest;
+            var localReady = Path.Combine(stageDir, readyName);
+
+            phaseProgress?.Report(new OperationPhaseUpdate(1, 4, "PhaseDownloading"));
+            log.Report($"[Import] Downloading {mcworldName} and READY...");
+            await cloud.DownloadFileAsync($"{remoteSnapshots}/{mcworldName}", localMcworld, cancellationToken);
+            await cloud.DownloadFileAsync($"{remoteSnapshots}/{readyName}", localReady, cancellationToken);
+
+            phaseProgress?.Report(new OperationPhaseUpdate(2, 4, "PhaseVerifyingPackage"));
+            log.Report("[Import] Verifying v0.3.2 contract (SHA-256, size, and ZIP structure)...");
+            await Task.Run(() =>
+            {
+                _pkg.VerifyPackageContract(localMcworld, localManifest, localReady, requireContract: true);
+                _pkg.AssertZipReadable(localMcworld);
+            }, cancellationToken);
+
+            var safeTag = UnsafeTagChars.Replace(worldName, string.Empty);
+            if (string.IsNullOrWhiteSpace(safeTag)) safeTag = "World";
+            if (safeTag.Length > 16) safeTag = safeTag[..16];
+
+            var newFolderName = $"WMSync_{safeTag}_{Guid.NewGuid().ToString("N")[..6]}";
+            var newWorldPath = Path.Combine(worldsRootDirectory, newFolderName);
+
+            phaseProgress?.Report(new OperationPhaseUpdate(3, 4, "PhaseInstallingWorld"));
+            log.Report($"[Import] Creating new local world folder '{newFolderName}'...");
+            await Task.Run(() => _pkg.ExtractMcworldToNewFolder(localMcworld, newWorldPath, stamp), cancellationToken);
+
+            phaseProgress?.Report(new OperationPhaseUpdate(4, 4, "PhaseArchivingCloud"));
+            try
+            {
+                if (settings.ArchiveImportedSnapshots)
+                {
+                    log.Report($"[Import] Archiving remote snapshot to '{remoteArchive}'...");
+                    await cloud.EnsureDirectoryAsync(remoteArchive, cancellationToken);
+                    var baseArchived = $"{Path.GetFileNameWithoutExtension(mcworldName)}_{stamp}.mcworld";
+                    await cloud.MoveRemoteFileAsync($"{remoteSnapshots}/{mcworldName}", $"{remoteArchive}/{baseArchived}", cancellationToken);
+                    await cloud.MoveRemoteFileAsync($"{remoteSnapshots}/{manifestName}", $"{remoteArchive}/{baseArchived}.manifest.json", cancellationToken);
+                    await cloud.MoveRemoteFileAsync($"{remoteSnapshots}/{readyName}", $"{remoteArchive}/{baseArchived}.READY", cancellationToken);
+                    await PruneArchiveAsync(remoteArchive, Math.Max(1, settings.KeepArchivedSnapshots), cloud, log, cancellationToken);
+                }
+                else
+                {
+                    log.Report("[Import] Cloud archiving is disabled; removing imported snapshot from 'snapshots'...");
+                    await cloud.DeleteRemoteFileAsync($"{remoteSnapshots}/{mcworldName}", cancellationToken);
+                    await cloud.DeleteRemoteFileAsync($"{remoteSnapshots}/{manifestName}", cancellationToken);
+                    await cloud.DeleteRemoteFileAsync($"{remoteSnapshots}/{readyName}", cancellationToken);
+                }
+            }
+            catch (Exception ex)
+            {
+                log.Report($"[Import] Warning: new world imported, but remote cleanup failed: {ex.Message}");
+            }
+
+            settings.WorldCloudMappings ??= new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            settings.WorldCloudMappings[WorldNameHelper.NormalizeWorldPath(newWorldPath)] = worldName;
+            settings.SelectedWorldPath = newWorldPath;
+            settings.CloudWorldName = worldName;
+
+            log.Report($"[Import] Imported '{worldName}' as new local world: {newWorldPath}");
+            return newWorldPath;
         }
         finally
         {
@@ -577,8 +901,11 @@ public sealed class WorldSyncService
     }
 
     private static string RequireCloudWorldName(AppSettings settings)
+        => ValidateCloudWorldName(settings.CloudWorldName);
+
+    private static string ValidateCloudWorldName(string? rawName)
     {
-        var name = settings.CloudWorldName.Trim();
+        var name = (rawName ?? string.Empty).Trim();
         if (string.IsNullOrWhiteSpace(name))
         {
             throw new ArgumentException("Enter a Cloud World Name before syncing.");

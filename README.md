@@ -3,43 +3,47 @@
 # 🌍 Windroid Minecraft Sync (WMSync)
 
 ![License](https://img.shields.io/badge/License-GPL_v3-blue.svg)
-![Status](https://img.shields.io/badge/Status-Pre--release_v0.4.0-orange.svg)
+![Status](https://img.shields.io/badge/Status-Pre--release_v0.5.0-orange.svg)
 ![.NET](https://img.shields.io/badge/.NET_8_WPF-512BD4?style=flat&logo=dotnet&logoColor=white)
 ![PowerShell](https://img.shields.io/badge/PowerShell-%235391FE.svg?style=flat&logo=powershell&logoColor=white)
 
 **Windroid Minecraft Sync** is a per-platform publish, backup, and import tool for moving Minecraft Bedrock worlds between Windows and Android devices using OneDrive as a shared transfer medium.
 
-> **⚠️ Current Status (`v0.4.0` Pre-release):** The native **Windows Desktop App** (`windows-app/WMSync.Windows`, .NET 8 WPF) is now available as a functional prototype (local backups, cloud publishing, and folder creation verified; cross-device import is implemented and awaiting end-to-end testing with the upcoming Android v1 app). Legacy CLI scripts (`v0.3.2`) remain available below. This project provides **manual per-platform publish and import** workflows, **not** automatic background bidirectional synchronization or automatic conflict merging.
+> **⚠️ Current Status (`v0.5.0` Pre-release):** The native **Windows Desktop App** (`windows-app/WMSync.Windows`, .NET 8 WPF) now features a fully polished Minecraft-themed dark UI with animations, a custom app icon, a guided first-launch Setup Wizard, real-time operation phase progress (`Step X / Y`), safe local backup restoration, background cloud update detection (`New` badge), publish conflict warnings, multi-world cloud mapping, and Activity Log filters. Cross-device import is implemented and unit-tested, awaiting end-to-end validation with the upcoming Android v1 app. Legacy CLI scripts (`v0.3.2`) remain available below. This project provides **manual per-platform publish and import** workflows, **not** automatic background bidirectional synchronization or automatic conflict merging.
 
-## 🖥️ Windows Desktop App (`windows-app/`) — v0.4.0 Pre-release
+## 🖥️ Windows Desktop App (`windows-app/`) — v0.5.0 Pre-release
 
 A native **C# / .NET 8 WPF** client (`windows-app/WMSync.Windows`) that wraps the verified publish/import/backup pipeline in a user-friendly desktop interface.
 
 ### Requirements
 - **Windows 10/11** with **.NET 8** SDK (to build from source) or Runtime.
-- **`rclone`** installed and available in `PATH` (guided OneDrive OAuth sign-in is built into the app's **Settings** page).
+- **`rclone`** installed and available in `PATH` (guided OneDrive OAuth sign-in is built into the app's **Setup Wizard** and **Settings** page).
 
 ### Download / Running
-- **Prebuilt Release Asset (Recommended):** Download **`WMSync-Windows-v0.4.0-win-x64.zip`** from the [Releases](https://github.com/luislorenzocalvo/Windroid-Minecraft-Sync/releases/tag/v0.4.0) page, extract it, and run `WMSync.Windows.exe` (self-contained; no separate .NET installation required).
-- **Android Companion Script (`v0.4.0`):** Download **`exportar_minecraft_v04.sh`** from the same release to export Android worlds directly into the new `MinecraftSync/<WorldName>/snapshots/` layout with `device_id` and `device_name` support so Windows v0.4.0 can import them immediately.
+- **Prebuilt Release Asset (Recommended):** Download **`WMSync-Windows-v0.5.0-win-x64.exe`** from the [Releases](https://github.com/luislorenzocalvo/Windroid-Minecraft-Sync/releases/tag/v0.5.0) page and run it directly (standalone single-file executable; no separate .NET installation or zip extraction required).
+- **Android Companion Script (`v0.4.0`):** Download **`exportar_minecraft_v04.sh`** from the same release to export Android worlds directly into the `MinecraftSync/<WorldName>/snapshots/` layout with `device_id` and `device_name` support so Windows `v0.5.0` can import them immediately.
 - **Run from Source:**
 ```powershell
 dotnet run --project .\windows-app\WMSync.Windows\WMSync.Windows.csproj
 ```
-To run the automated unit test suite (20 tests):
+To run the automated unit test suite (27 tests):
 ```powershell
 dotnet test .\windows-app\WMSync.Windows.Tests\WMSync.Windows.Tests.csproj
 ```
 
 ### Key Features
-- **Visual World Discovery:** Auto-detects GDK and UWP Minecraft Bedrock worlds, displaying each world's real `levelname.txt` name and `world_icon.jpeg` thumbnail (loaded in-memory to avoid file locks).
-- **Safe Backup, Publish & Import with Cancellation:** Every long-running action supports mid-flight cancellation (including terminating child `rclone.exe` processes). The "Close Minecraft before syncing" warning appears dynamically only when `Minecraft.Windows` is actually running.
+- **Polished Minecraft-Themed Dark UI:** 5 per-tab atmospheric animated backdrops (*Ender Chest*, *Command Block*, *Explorer Map*, *Open Book*, *Iron Compass*), dual-state animated pixel sidebar icons, dark native Windows title bar, custom rounded dark controls, slim scrollbars, and a custom multi-resolution Grass Block `.ico` app icon.
+- **Guided 3-Step OneDrive Setup Wizard:** Automatically opens on first launch (and remains accessible from **Settings**), checks `rclone.exe` and Bedrock worlds, runs browser OAuth, and configures the active world and cloud folder in a scrollable, resizable dialog.
+- **Real-Time Operation Phase Progress:** Shows a clean `Step X / Y` counter, brief localized phase description, proportional animated fill bar with continuous shimmer highlight, and mid-flight cancellation (terminates child `rclone.exe` processes).
+- **Visual World Discovery & Multi-World Mapping:** Auto-detects GDK and UWP Minecraft Bedrock worlds with real `levelname.txt` names and in-memory `world_icon.jpeg` thumbnails, maintains per-world cloud folder mappings (`WorldCloudMappings`), and supports **Import as New World** when a cloud world isn't present locally yet.
+- **Restore Local Backup Dialog:** One-click **Restore Backup (N)** modal separating the instant `ImportRecovery` rollback slot from timestamped local backups inside `initial/`, restoring safely with rollback protection.
+- **Cloud Update Badge & Publish Conflict Warning:** Checks the cloud in the background on startup and world change to show a pulsing **`New`** badge on **Import from Cloud**, and displays a side-by-side **Publish Conflict** dialog (`Cancel`, `Publish Anyway`, `Import First`) when another device already has a ready snapshot.
 - **Per-Device Identity & Multi-Device Snapshot Picker:** Each installation persists a unique `device_id` (12-hex) and editable `device_name` (defaulting to machine name). Publishing only replaces snapshots created by the same `device_id`, and importing presents a modal **Snapshot Picker** whenever multiple other devices have `.READY` snapshots available.
 - **Platform-Agnostic Cloud Layout (Option B):** Uses `MinecraftSync/<WorldName>/snapshots/` (1 active snapshot per device) and `MinecraftSync/<WorldName>/archive/` (optional post-import archiving with configurable retention, default `1`).
-- **Two-Layer Recovery & Safer Defaults:** Local backups default to `%LOCALAPPDATA%\WMSync\Backups` (avoiding OneDrive KFM file locks) with staged `ImportRecovery` swap and transient `.minecraft_previous_*` rollback.
+- **Two-Layer Recovery & Safer Defaults:** Local backups default to `%LOCALAPPDATA%\WMSync\Backups` (avoiding OneDrive KFM file locks) with staged `ImportRecovery` swap and transient `.minecraft_previous_*` rollback. The "Close Minecraft before syncing" warning appears dynamically only when `Minecraft.Windows` is actually running.
 - **Quick Folders:** One-click buttons to open **Local Backups**, the **Minecraft Worlds** folder, and **OneDrive** in the browser.
 - **7 UI Languages:** Full localization parity across English (`en`), Spanish (`es`), Portuguese (`pt`), Italian (`it`), Russian (`ru`), Chinese (`zh`), and Japanese (`ja`).
-- **Diagnostics:** Friendly status banner with suggested fixes on the main screen, plus a dedicated color-coded **Activity Log** tab (with Copy / Clear).
+- **Diagnostics & Filterable Activity Log:** Friendly status banner with suggested fixes on the main screen, plus a 4-column color-coded **Activity Log** (`Timestamp | Level | [Source] | Message`) with level filters (`All`, `OK`, `Warn`, `Err`, `Info`), search box, and Copy / Clear.
 
 ---
 

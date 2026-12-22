@@ -26,12 +26,15 @@ public sealed record RemoteSnapshotInfo(
     string CreatedAt,
     DateTimeOffset ModifiedAt,
     long SizeBytes,
-    bool IsCurrentDevice
+    bool IsCurrentDevice,
+    string CloudWorldName = "",
+    string? WorldDisplayName = null
 );
 
 public sealed record WorldMetadata(
     [property: JsonPropertyName("name")] string Name,
-    [property: JsonPropertyName("folder_name")] string FolderName
+    [property: JsonPropertyName("folder_name")] string FolderName,
+    [property: JsonPropertyName("display_name")] string? DisplayName = null
 );
 
 public sealed record SnapshotInfo(
@@ -48,4 +51,17 @@ public sealed record ReadyMarker(
     [property: JsonPropertyName("sha256")] string Sha256,
     [property: JsonPropertyName("manifest")] string Manifest,
     [property: JsonPropertyName("created_at")] string CreatedAt
+);
+
+public sealed record LocalBackupInfo(
+    string Name,
+    string FolderPath,
+    DateTime ModifiedAt,
+    bool IsImportRecovery
+);
+
+public sealed record OperationPhaseUpdate(
+    int CurrentStep,
+    int TotalSteps,
+    string PhaseKey
 );
