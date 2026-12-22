@@ -6,6 +6,7 @@ data class AppSettings(
     val selectedWorldFolder: String = "",
     val selectedWorldDisplayName: String = "",
     val cloudWorldName: String = "",
+    val worldCloudMappings: Map<String, String> = emptyMap(),
     val remoteName: String = "onedrive",
     val keepLocalBackups: Int = 3,
     val createLocalBackup: Boolean = true,

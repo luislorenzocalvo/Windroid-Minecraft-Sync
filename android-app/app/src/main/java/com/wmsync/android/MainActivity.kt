@@ -92,6 +92,7 @@ import com.wmsync.android.sync.AppSettings
 import com.wmsync.android.sync.PendingAndroidImport
 import com.wmsync.android.sync.RemoteSnapshotInfo
 import com.wmsync.android.sync.SettingsRepository
+import com.wmsync.android.sync.WorldNameHelper
 import com.wmsync.android.sync.WorldPackageService
 import com.wmsync.android.sync.WorldSyncService
 import kotlinx.coroutines.CancellationException
@@ -266,19 +267,37 @@ private fun WMSyncAndroidApp(
         settingsRepo.save(next)
     }
 
+    fun selectLocalWorld(entry: AndroidWorldEntry, allWorlds: List<AndroidWorldEntry> = worlds) {
+        val pairs = allWorlds.map { it.folderName to it.displayName }
+        val (resolvedCloud, updatedMappings) = WorldNameHelper.resolveCloudWorldName(
+            mappings = settings.worldCloudMappings,
+            folderName = entry.folderName,
+            displayName = entry.displayName,
+            allWorlds = pairs
+        )
+        updateSettings(
+            settings.copy(
+                selectedWorldFolder = entry.folderName,
+                selectedWorldDisplayName = entry.displayName,
+                cloudWorldName = resolvedCloud,
+                worldCloudMappings = updatedMappings
+            )
+        )
+    }
+
     fun refreshWorlds() {
         if (shizukuAccess.getStatus() != ShizukuStatus.READY) return
         scope.launch {
             runCatching { shizukuAccess.listWorlds() }
                 .onSuccess { list ->
                     worlds = list
-                    if (settings.selectedWorldFolder.isBlank() && list.isNotEmpty()) {
-                        updateSettings(
-                            settings.copy(
-                                selectedWorldFolder = list.first().folderName,
-                                selectedWorldDisplayName = list.first().displayName
-                            )
-                        )
+                    if (list.isNotEmpty()) {
+                        val current = list.firstOrNull { it.folderName == settings.selectedWorldFolder }
+                        if (current != null) {
+                            selectLocalWorld(current, list)
+                        } else if (settings.selectedWorldFolder.isBlank()) {
+                            selectLocalWorld(list.first(), list)
+                        }
                     }
                     appendLog("[Discovery] Found ${list.size} world(s).")
                 }
@@ -391,7 +410,8 @@ private fun WMSyncAndroidApp(
                                             shizuku = shizukuAccess,
                                             cloud = cloudProvider,
                                             onLog = ::appendLog,
-                                            targetMcworldName = snap.mcworldName
+                                            targetMcworldName = snap.mcworldName,
+                                            cloudWorldNameOverride = snap.cloudWorldName
                                         )
                                         pendingImport = pending
                                         onLaunchMcworld(pending.localMcworldPath)
@@ -401,8 +421,9 @@ private fun WMSyncAndroidApp(
                             border = BorderStroke(1.dp, BorderDark)
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
+                                val worldPrefix = snap.cloudWorldName.takeIf { it.isNotBlank() }?.let { "[$it] " }.orEmpty()
                                 Text(
-                                    text = "${snap.deviceName ?: snap.platform} (${snap.platform})",
+                                    text = "$worldPrefix${snap.deviceName ?: snap.platform} (${snap.platform})",
                                     color = TextPrimary,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 14.sp
@@ -526,12 +547,7 @@ private fun WMSyncAndroidApp(
                         }
                     },
                     onSelectWorld = { entry ->
-                        updateSettings(
-                            settings.copy(
-                                selectedWorldFolder = entry.folderName,
-                                selectedWorldDisplayName = entry.displayName
-                            )
-                        )
+                        selectLocalWorld(entry)
                     },
                     onRefreshWorlds = ::refreshWorlds,
                     onBackup = {
@@ -546,26 +562,35 @@ private fun WMSyncAndroidApp(
                     },
                     onImport = {
                         runOperation("Import") {
-                            val snapshots = syncService.listRemoteSnapshots(settings, cloudProvider)
-                            val others = snapshots.filter { !it.isCurrentDevice }
-                            when {
-                                others.isEmpty() -> {
-                                    throw IllegalStateException("No READY snapshot from another device was found.")
+                            val currentOthers = if (settings.cloudWorldName.isNotBlank()) {
+                                syncService.listRemoteSnapshots(settings, cloudProvider)
+                                    .filter { !it.isCurrentDevice }
+                            } else {
+                                emptyList()
+                            }
+
+                            if (currentOthers.size == 1) {
+                                val chosen = currentOthers.first()
+                                val pending = syncService.prepareImport(
+                                    settings = settings,
+                                    shizuku = shizukuAccess,
+                                    cloud = cloudProvider,
+                                    onLog = ::appendLog,
+                                    targetMcworldName = chosen.mcworldName,
+                                    cloudWorldNameOverride = chosen.cloudWorldName
+                                )
+                                pendingImport = pending
+                                onLaunchMcworld(pending.localMcworldPath)
+                            } else if (currentOthers.size > 1) {
+                                pickerCandidates = currentOthers
+                            } else {
+                                // No ready snapshot in the selected world folder: scan all cloud worlds.
+                                val allOthers = syncService.listAllRemoteSnapshots(settings, cloudProvider)
+                                    .filter { !it.isCurrentDevice }
+                                if (allOthers.isEmpty()) {
+                                    throw IllegalStateException("No READY snapshot from another device was found in MinecraftSync/.")
                                 }
-                                others.size > 1 -> {
-                                    pickerCandidates = others
-                                }
-                                else -> {
-                                    val pending = syncService.prepareImport(
-                                        settings = settings,
-                                        shizuku = shizukuAccess,
-                                        cloud = cloudProvider,
-                                        onLog = ::appendLog,
-                                        targetMcworldName = others.first().mcworldName
-                                    )
-                                    pendingImport = pending
-                                    onLaunchMcworld(pending.localMcworldPath)
-                                }
+                                pickerCandidates = allOthers
                             }
                         }
                     },
@@ -588,7 +613,18 @@ private fun WMSyncAndroidApp(
                             )
                             if (result.confirmed) {
                                 val newest = result.newFolders.first()
-                                updateSettings(settings.copy(selectedWorldFolder = newest))
+                                val linkedMappings = if (pending.worldName.isNotBlank()) {
+                                    settings.worldCloudMappings + (newest to pending.worldName)
+                                } else {
+                                    settings.worldCloudMappings
+                                }
+                                updateSettings(
+                                    settings.copy(
+                                        selectedWorldFolder = newest,
+                                        cloudWorldName = pending.worldName.ifBlank { settings.cloudWorldName },
+                                        worldCloudMappings = linkedMappings
+                                    )
+                                )
                                 pendingImport = null
                                 refreshWorlds()
                             } else {
@@ -910,7 +946,14 @@ private fun SettingsTab(
         Spacer(modifier = Modifier.height(8.dp))
         OutlinedTextField(
             value = settings.cloudWorldName,
-            onValueChange = { onUpdateSettings(settings.copy(cloudWorldName = it)) },
+            onValueChange = { value ->
+                val updatedMappings = if (settings.selectedWorldFolder.isNotBlank() && value.isNotBlank()) {
+                    settings.worldCloudMappings + (settings.selectedWorldFolder to value.trim())
+                } else {
+                    settings.worldCloudMappings
+                }
+                onUpdateSettings(settings.copy(cloudWorldName = value, worldCloudMappings = updatedMappings))
+            },
             label = { Text(loc.get("CloudWorldNameLabel")) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()

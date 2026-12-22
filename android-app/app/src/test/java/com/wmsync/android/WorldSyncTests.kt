@@ -11,6 +11,7 @@ import com.wmsync.android.sync.ReadyMarker
 import com.wmsync.android.sync.SnapshotInfo
 import com.wmsync.android.sync.WorldManifest
 import com.wmsync.android.sync.WorldMetadata
+import com.wmsync.android.sync.WorldNameHelper
 import com.wmsync.android.sync.WorldPackageService
 import com.wmsync.android.sync.WorldSyncService
 import kotlinx.coroutines.test.runTest
@@ -40,6 +41,17 @@ class WorldSyncTests {
         override suspend fun connect(onAuthUrl: (String) -> Unit) = connected
         override suspend fun disconnect() { connected = false }
         override suspend fun ensureDirectory(remoteFolder: String) = Unit
+
+        override suspend fun listRemoteDirectories(remoteFolder: String): List<String> {
+            val prefix = remoteFolder.trimEnd('/') + "/"
+            return files.keys
+                .filter { it.startsWith(prefix) }
+                .map { it.removePrefix(prefix) }
+                .filter { it.contains('/') }
+                .map { it.substringBefore('/') }
+                .distinct()
+                .sortedWith(String.CASE_INSENSITIVE_ORDER)
+        }
 
         override suspend fun listRemoteFiles(remoteFolder: String): List<RemoteFileEntry> {
             val prefix = remoteFolder.trimEnd('/') + "/"
@@ -288,5 +300,117 @@ class WorldSyncTests {
             val keys = loc.keysFor(lang.code)
             assertEquals("Key mismatch for language '${lang.code}'", expectedKeys, keys)
         }
+    }
+
+    @Test
+    fun worldNameHelperResolvesDistinctNamesForDuplicateDisplayNames() {
+        val allWorlds = listOf(
+            "FolderAlpha1" to "My World",
+            "FolderBravo2" to "My World"
+        )
+        val (nameA, mapA) = WorldNameHelper.resolveCloudWorldName(emptyMap(), "FolderAlpha1", "My World", allWorlds)
+        val (nameB, mapB) = WorldNameHelper.resolveCloudWorldName(mapA, "FolderBravo2", "My World", allWorlds)
+
+        assertTrue(nameA != nameB)
+        assertTrue(nameA.startsWith("My World_"))
+        assertTrue(nameB.startsWith("My World_"))
+
+        val (kept, _) = WorldNameHelper.resolveCloudWorldName(mapB + ("FolderAlpha1" to "CustomA"), "FolderAlpha1", "My World", allWorlds)
+        assertEquals("CustomA", kept)
+    }
+
+    @Test
+    fun publishTwoDifferentWorldsFromSameAndroidDeviceDoNotOverwriteEachOther() = runTest {
+        val worldDir = createSampleWorld("WMulti")
+        val shizuku = FakeShizukuAccess(worldDir)
+        val cloud = FakeCloudProvider()
+        val pkg = WorldPackageService()
+        val sync = WorldSyncService(
+            pkg,
+            tempFolder.newFolder("w_multi"),
+            tempFolder.newFolder("b_multi"),
+            tempFolder.newFolder("i_multi")
+        )
+
+        val settingsA = AppSettings(
+            selectedWorldFolder = "WorldA",
+            selectedWorldDisplayName = "Survival Alpha",
+            cloudWorldName = "Survival Alpha",
+            deviceId = "cccccccccccc",
+            deviceName = "Pixel"
+        )
+        val settingsB = AppSettings(
+            selectedWorldFolder = "WorldB",
+            selectedWorldDisplayName = "Creative Beta",
+            cloudWorldName = "Creative Beta",
+            deviceId = "cccccccccccc",
+            deviceName = "Pixel"
+        )
+
+        sync.publish(settingsA, shizuku, cloud) {}
+        sync.publish(settingsB, shizuku, cloud) {}
+
+        val cloudWorlds = sync.listCloudWorlds(cloud)
+        assertEquals(listOf("Creative Beta", "Survival Alpha"), cloudWorlds)
+        assertEquals(3, cloud.listRemoteFiles("MinecraftSync/Survival Alpha/snapshots").size)
+        assertEquals(3, cloud.listRemoteFiles("MinecraftSync/Creative Beta/snapshots").size)
+    }
+
+    @Test
+    fun listAllRemoteSnapshotsFindsWorldsAcrossCloudAndPreparesImport() = runTest {
+        val worldDir = createSampleWorld("WAll")
+        val shizuku = FakeShizukuAccess(worldDir)
+        val cloud = FakeCloudProvider()
+        val pkg = WorldPackageService()
+        val sync = WorldSyncService(
+            pkg,
+            tempFolder.newFolder("w_all"),
+            tempFolder.newFolder("b_all"),
+            tempFolder.newFolder("i_all")
+        )
+
+        val mcworldFile = File(tempFolder.root, "RemoteOther_windows_PC-bbbbbb.mcworld")
+        pkg.createVerifiedMcworld(worldDir, mcworldFile)
+        val sha = pkg.computeSha256(mcworldFile)
+        val remoteBase = "MinecraftSync/RemoteOther/snapshots/${mcworldFile.name}"
+        cloud.files[remoteBase] = mcworldFile.readBytes()
+        cloud.files["$remoteBase.manifest.json"] = WorldManifest(
+            operation = "windows_publish",
+            createdAt = "2026-12-22T12:00:00Z",
+            platform = "windows",
+            world = WorldMetadata("RemoteOther", "WinFolder", "Remote Other"),
+            snapshot = SnapshotInfo(mcworldFile.name, mcworldFile.length(), sha),
+            deviceId = "bbbbbbbbbbbb",
+            deviceName = "MyPC"
+        ).toJsonString().toByteArray()
+        cloud.files["$remoteBase.READY"] = ReadyMarker(
+            filename = mcworldFile.name,
+            sha256 = sha,
+            manifest = "${mcworldFile.name}.manifest.json",
+            createdAt = "2026-12-22T12:00:00Z"
+        ).toJsonString().toByteArray()
+
+        val settings = AppSettings(
+            selectedWorldFolder = "",
+            cloudWorldName = "",
+            deviceId = "aaaaaaaaaaaa",
+            deviceName = "Pixel"
+        )
+
+        val all = sync.listAllRemoteSnapshots(settings, cloud)
+        assertEquals(1, all.size)
+        assertEquals("RemoteOther", all.first().cloudWorldName)
+        assertEquals("Remote Other", all.first().worldDisplayName)
+
+        val pending = sync.prepareImport(
+            settings = settings,
+            shizuku = shizuku,
+            cloud = cloud,
+            onLog = {},
+            targetMcworldName = all.first().mcworldName,
+            cloudWorldNameOverride = all.first().cloudWorldName
+        )
+        assertEquals("RemoteOther", pending.worldName)
+        assertTrue(File(pending.localMcworldPath).isFile)
     }
 }

@@ -14,6 +14,7 @@ interface CloudStorageProvider {
     suspend fun disconnect()
 
     suspend fun ensureDirectory(remoteFolder: String)
+    suspend fun listRemoteDirectories(remoteFolder: String): List<String>
     suspend fun listRemoteFiles(remoteFolder: String): List<RemoteFileEntry>
     suspend fun uploadFile(localPath: String, remotePath: String)
     suspend fun downloadFile(remotePath: String, localPath: String)

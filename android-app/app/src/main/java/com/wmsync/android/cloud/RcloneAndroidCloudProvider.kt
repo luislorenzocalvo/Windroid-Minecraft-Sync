@@ -155,6 +155,32 @@ class RcloneAndroidCloudProvider(
         requireSuccess(listOf("mkdir", remotePath(remoteFolder)), "mkdir $remoteFolder")
     }
 
+    override suspend fun listRemoteDirectories(remoteFolder: String): List<String> =
+        withContext(Dispatchers.IO) {
+            val res = runRclone(listOf("lsjson", "--dirs-only", remotePath(remoteFolder)))
+            if (res.exitCode != 0) {
+                if (res.output.contains("directory not found", ignoreCase = true) ||
+                    res.output.contains("not found", ignoreCase = true)
+                ) {
+                    return@withContext emptyList()
+                }
+                throw IllegalStateException("rclone lsjson --dirs-only failed: ${res.output}")
+            }
+
+            val trimmed = res.output.trim()
+            if (trimmed.isEmpty() || trimmed == "[]") return@withContext emptyList()
+            val jsonStart = trimmed.indexOf('[')
+            if (jsonStart < 0) return@withContext emptyList()
+
+            val array = JSONArray(trimmed.substring(jsonStart))
+            buildList {
+                for (i in 0 until array.length()) {
+                    val name = array.getJSONObject(i).optString("Name", "")
+                    if (name.isNotBlank()) add(name)
+                }
+            }.sortedWith(String.CASE_INSENSITIVE_ORDER)
+        }
+
     override suspend fun listRemoteFiles(remoteFolder: String): List<RemoteFileEntry> =
         withContext(Dispatchers.IO) {
             val res = runRclone(listOf("lsjson", "--files-only", "--hash", remotePath(remoteFolder)))

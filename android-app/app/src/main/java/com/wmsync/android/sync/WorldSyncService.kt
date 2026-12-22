@@ -96,12 +96,13 @@ class WorldSyncService(
             val sha256 = pkg.computeSha256(localMcworld)
             val createdAt = Instant.now().toString()
 
+            val displayName = settings.selectedWorldDisplayName.ifBlank { worldFolder }
             val manifest = WorldManifest(
                 schemaVersion = 1,
                 operation = "android_export",
                 createdAt = createdAt,
                 platform = "android",
-                world = WorldMetadata(name = worldName, folderName = worldFolder),
+                world = WorldMetadata(name = worldName, folderName = worldFolder, displayName = displayName),
                 snapshot = SnapshotInfo(filename = mcworldLeaf, sizeBytes = sizeBytes, sha256 = sha256),
                 deviceId = deviceId,
                 deviceName = deviceName
@@ -156,11 +157,30 @@ class WorldSyncService(
         }
     }
 
-    suspend fun listRemoteSnapshots(
+    suspend fun listCloudWorlds(cloud: CloudStorageProvider): List<String> {
+        if (!cloud.isConnected()) {
+            throw IllegalStateException("Cloud provider '${cloud.displayName}' is not connected.")
+        }
+        return cloud.listRemoteDirectories("MinecraftSync")
+    }
+
+    suspend fun listAllRemoteSnapshots(
         settings: AppSettings,
         cloud: CloudStorageProvider
     ): List<RemoteSnapshotInfo> {
-        val worldName = requireCloudWorldName(settings)
+        val cloudWorlds = listCloudWorlds(cloud)
+        return cloudWorlds.flatMap { world ->
+            listRemoteSnapshots(settings, cloud, cloudWorldNameOverride = world)
+        }.sortedByDescending { it.createdAt }
+    }
+
+    suspend fun listRemoteSnapshots(
+        settings: AppSettings,
+        cloud: CloudStorageProvider,
+        cloudWorldNameOverride: String? = null
+    ): List<RemoteSnapshotInfo> {
+        val worldName = cloudWorldNameOverride?.trim()?.takeIf { it.isNotEmpty() }
+            ?: requireCloudWorldName(settings)
         if (!cloud.isConnected()) {
             throw IllegalStateException("Cloud provider '${cloud.displayName}' is not connected.")
         }
@@ -203,7 +223,11 @@ class WorldSyncService(
                             createdAt = manifest?.createdAt ?: readyEntry.modifiedIso,
                             modifiedIso = mcworldEntry.modifiedIso,
                             sizeBytes = mcworldEntry.sizeBytes,
-                            isCurrentDevice = isOwn
+                            isCurrentDevice = isOwn,
+                            cloudWorldName = worldName,
+                            worldDisplayName = manifest?.world?.displayName?.takeIf { it.isNotBlank() }
+                                ?: manifest?.world?.name?.takeIf { it.isNotBlank() }
+                                ?: worldName
                         )
                     )
                 }
@@ -223,14 +247,16 @@ class WorldSyncService(
         shizuku: ShizukuWorldAccess,
         cloud: CloudStorageProvider,
         onLog: (String) -> Unit,
-        targetMcworldName: String? = null
+        targetMcworldName: String? = null,
+        cloudWorldNameOverride: String? = null
     ): PendingAndroidImport {
-        val worldName = requireCloudWorldName(settings)
+        val worldName = cloudWorldNameOverride?.trim()?.takeIf { it.isNotEmpty() }
+            ?: requireCloudWorldName(settings)
         if (!cloud.isConnected()) {
             throw IllegalStateException("Cloud provider '${cloud.displayName}' is not connected.")
         }
 
-        val allSnapshots = listRemoteSnapshots(settings, cloud)
+        val allSnapshots = listRemoteSnapshots(settings, cloud, cloudWorldNameOverride = worldName)
         val candidates = allSnapshots.filter { !it.isCurrentDevice }
         if (candidates.isEmpty()) {
             throw IllegalStateException("No READY snapshot from another device was found in MinecraftSync/$worldName/snapshots/.")

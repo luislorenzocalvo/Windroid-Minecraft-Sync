@@ -24,6 +24,9 @@ data class WorldManifest(
             put("world", JSONObject().apply {
                 put("name", world.name)
                 put("folder_name", world.folderName)
+                if (!world.displayName.isNullOrBlank()) {
+                    put("display_name", world.displayName)
+                }
             })
             put("snapshot", JSONObject().apply {
                 put("filename", snapshot.filename)
@@ -59,7 +62,8 @@ data class WorldManifest(
                 platform = obj.optString("platform", "unknown"),
                 world = WorldMetadata(
                     name = worldObj.optString("name", ""),
-                    folderName = worldObj.optString("folder_name", "")
+                    folderName = worldObj.optString("folder_name", ""),
+                    displayName = worldObj.optString("display_name", "").takeIf { it.isNotBlank() }
                 ),
                 snapshot = SnapshotInfo(
                     filename = snapObj.getString("filename"),
@@ -76,7 +80,8 @@ data class WorldManifest(
 
 data class WorldMetadata(
     val name: String,
-    val folderName: String
+    val folderName: String,
+    val displayName: String? = null
 )
 
 data class SnapshotInfo(
@@ -131,7 +136,9 @@ data class RemoteSnapshotInfo(
     val createdAt: String,
     val modifiedIso: String,
     val sizeBytes: Long,
-    val isCurrentDevice: Boolean
+    val isCurrentDevice: Boolean,
+    val cloudWorldName: String = "",
+    val worldDisplayName: String? = null
 )
 
 /**
