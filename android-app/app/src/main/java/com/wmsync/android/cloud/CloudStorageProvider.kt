@@ -8,14 +8,18 @@ interface CloudStorageProvider {
     val providerId: String
     val displayName: String
 
+    fun setRemoteName(remoteName: String)
     suspend fun isConnected(): Boolean
-    suspend fun connect(): Boolean
+    suspend fun connect(onAuthUrl: (String) -> Unit): Boolean
     suspend fun disconnect()
 
+    suspend fun ensureDirectory(remoteFolder: String)
     suspend fun listRemoteFiles(remoteFolder: String): List<RemoteFileEntry>
     suspend fun uploadFile(localPath: String, remotePath: String)
     suspend fun downloadFile(remotePath: String, localPath: String)
     suspend fun moveRemoteFile(sourceRemotePath: String, targetRemotePath: String)
+    suspend fun deleteRemoteFile(remotePath: String)
+    suspend fun verifyRemoteMatchesLocal(localPath: String, remotePath: String)
 }
 
 data class RemoteFileEntry(

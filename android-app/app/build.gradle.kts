@@ -37,6 +37,19 @@ android {
 
     buildFeatures {
         compose = true
+        aidl = true
+        buildConfig = true
+    }
+
+    packaging {
+        jniLibs {
+            // Ensure librclone.so is extracted with execute permissions into nativeLibraryDir.
+            useLegacyPackaging = true
+        }
+    }
+
+    testOptions {
+        unitTests.isReturnDefaultValues = true
     }
 }
 
@@ -49,10 +62,16 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
     // Shizuku SDK for reading/copying Minecraft Bedrock worlds under Android 11+ Scoped Storage
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+    testImplementation("org.json:json:20240303")
 }
