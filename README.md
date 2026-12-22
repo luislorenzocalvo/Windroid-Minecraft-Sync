@@ -40,7 +40,7 @@ flowchart LR
 > [!IMPORTANT]
 > **Good to know before using:**
 > - **Manual Publish / Import:** WMSync does **not** run automatic background sync or merge conflicting edits — you click **Publish** when done playing and **Import** on the other device.
-> - **Android 11+ needs [Shizuku](https://shizuku.rikka.app/):** Android blocks normal apps from reading `Android/data/com.mojang.minecraftpe`. Start Shizuku via Wireless Debugging once, and the built-in Setup Wizard walks you through the rest.
+> - **Android 11+ needs [Shizuku](https://shizuku.rikka.app/):** Android blocks normal apps from reading `Android/data/com.mojang.minecraftpe`. Start Shizuku via Wireless Debugging and **keep it running in the background** whenever you use WMSync on Android (if Android stops the Shizuku service, just reopen Shizuku and restart it).
 > - **Android duplicates on import:** Opening a `.mcworld` in Minecraft Bedrock Android always creates a new world folder instead of overwriting the old one. WMSync waits to confirm the new folder exists before archiving the cloud snapshot.
 > - **Windows SmartScreen:** Because the open-source `.exe` isn't commercially code-signed, Windows may show *"Windows protected your PC"* on first launch → click **More info** → **Run anyway** (or build from source below).
 
