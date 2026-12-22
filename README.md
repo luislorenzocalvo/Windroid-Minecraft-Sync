@@ -15,14 +15,16 @@
 
 A native **C# / .NET 8 WPF** client (`windows-app/WMSync.Windows`) that wraps the verified publish/import/backup pipeline in a user-friendly desktop interface.
 
-### Requirements
-- **Windows 10/11** with **.NET 8** SDK (to build from source) or Runtime.
-- **`rclone`** installed and available in `PATH` (guided OneDrive OAuth sign-in is built into the app's **Setup Wizard** and **Settings** page).
-
-### Download / Running
-- **Prebuilt Release Asset (Recommended):** Download **`WMSync-Windows-v0.5.0-win-x64.exe`** from the [Releases](https://github.com/luislorenzocalvo/Windroid-Minecraft-Sync/releases/tag/v0.5.0) page and run it directly (standalone single-file executable; no separate .NET installation or zip extraction required).
+### Download & Run (Just Double-Click!)
+1. Download **`WMSync-Windows-v0.5.0-win-x64.exe`** directly from this repository or from the [Releases](https://github.com/luislorenzocalvo/Windroid-Minecraft-Sync/releases/tag/v0.5.0) page.
+2. **Double-click** `WMSync-Windows-v0.5.0-win-x64.exe` to open it.
+   - **No .NET installation required** (self-contained single-file executable).
+   - **Local Backups & Restore** work immediately with no extra setup.
+   - **OneDrive Sync (`Publish` / `Import`):** requires **`rclone`** (`winget install Rclone.Rclone` or placing `rclone.exe` next to `WMSync-Windows-v0.5.0-win-x64.exe`). The built-in **Setup Wizard** guides OneDrive sign-in automatically on first launch.
 - **Android Companion Script (`v0.4.0`):** Download **`exportar_minecraft_v04.sh`** from the same release to export Android worlds directly into the `MinecraftSync/<WorldName>/snapshots/` layout with `device_id` and `device_name` support so Windows `v0.5.0` can import them immediately.
-- **Run from Source:**
+
+### Build from Source (Developers Only)
+Requires **Windows 10/11** with the **.NET 8 SDK**:
 ```powershell
 dotnet run --project .\windows-app\WMSync.Windows\WMSync.Windows.csproj
 ```
