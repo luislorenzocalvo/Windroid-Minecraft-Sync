@@ -1,6 +1,7 @@
 package com.wmsync.android
 
 import com.wmsync.android.cloud.CloudStorageProvider
+import com.wmsync.android.cloud.RcloneAndroidCloudProvider
 import com.wmsync.android.cloud.RemoteFileEntry
 import com.wmsync.android.i18n.ErrorHelper
 import com.wmsync.android.i18n.LocalizationService
@@ -490,5 +491,29 @@ class WorldSyncTests {
         sync.publish(settings, shizuku, cloud, {}, onPhase = { publishPhases.add(it) })
         assertEquals(listOf(1, 2, 3, 4, 5), publishPhases.map { it.step })
         assertTrue(publishPhases.all { it.totalSteps == 5 })
+    }
+
+    @Test
+    fun upsertOneDriveRemoteConfig_writesCompleteSectionAndPreservesOtherRemotes() {
+        val conf = File(tempFolder.root, "rclone/rclone.conf")
+        conf.parentFile?.mkdirs()
+        conf.writeText("[gdrive]\ntype = drive\ntoken = {\"access_token\":\"keep\"}\n\n[onedrive]\ntype = onedrive\ntoken = old\n")
+
+        RcloneAndroidCloudProvider.upsertOneDriveRemoteConfig(
+            file = conf,
+            remote = "onedrive",
+            tokenJson = "{\n  \"access_token\": \"new_tok\"\n}",
+            driveId = "DRIVE123",
+            driveType = "personal"
+        )
+
+        val text = conf.readText(Charsets.UTF_8)
+        assertTrue(text.contains("[gdrive]"))
+        assertTrue(text.contains("keep"))
+        assertTrue(text.contains("[onedrive]"))
+        assertTrue(text.contains("drive_id = DRIVE123"))
+        assertTrue(text.contains("drive_type = personal"))
+        assertTrue(text.contains("new_tok"))
+        assertFalse(text.contains("token = old"))
     }
 }

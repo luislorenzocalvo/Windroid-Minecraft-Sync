@@ -4,9 +4,12 @@ import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
+import java.net.HttpURLConnection
+import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.coroutineContext
@@ -95,14 +98,46 @@ class RcloneAndroidCloudProvider(
         return null
     }
 
-    override suspend fun isConnected(): Boolean = withContext(Dispatchers.IO) {
+    suspend fun checkConnectionDiagnostic(): Pair<Boolean, String> = withContext(Dispatchers.IO) {
         runCatching {
             val exe = resolveRcloneExecutable()
-            if (!exe.exists() || !configFile.exists()) return@runCatching false
+            if (!exe.exists()) return@runCatching false to "librclone.so missing"
+            if (!configFile.exists()) return@runCatching false to "rclone.conf not created yet"
             val res = runRclone(listOf("lsd", "$remoteName:", "--contimeout", "10s", "--timeout", "15s"))
-            res.exitCode == 0
-        }.getOrDefault(false)
+            (res.exitCode == 0) to res.output.trim()
+        }.getOrElse { ex ->
+            false to (ex.message ?: ex.javaClass.simpleName)
+        }
     }
+
+    private fun fetchOneDriveInfo(accessToken: String): Pair<String, String> {
+        val conn = (URL("https://graph.microsoft.com/v1.0/me/drive").openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 15_000
+            readTimeout = 15_000
+            setRequestProperty("Authorization", "Bearer $accessToken")
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                throw IllegalStateException("Microsoft Graph /me/drive failed (HTTP $code): $body")
+            }
+            val obj = JSONObject(body)
+            val driveId = obj.optString("id", "").trim()
+            val driveType = obj.optString("driveType", "personal").trim().ifEmpty { "personal" }
+            if (driveId.isEmpty()) {
+                throw IllegalStateException("Microsoft Graph /me/drive did not return a drive id.")
+            }
+            return driveId to driveType
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    override suspend fun isConnected(): Boolean = checkConnectionDiagnostic().first
 
     override suspend fun connect(onAuthUrl: (String) -> Unit): Boolean = connect(onAuthUrl) {}
 
@@ -180,20 +215,26 @@ class RcloneAndroidCloudProvider(
                 throw IllegalStateException("OneDrive authorization failed (exit $exitCode). $allOutput")
             }
 
+            val accessToken = JSONObject(tokenJson).optString("access_token", "").trim()
+            if (accessToken.isEmpty()) {
+                throw IllegalStateException("OAuth token JSON did not contain an access_token.")
+            }
+
             withContext(Dispatchers.Main) {
-                onLog("[Cloud] Token received, creating remote '$remoteName:'...")
+                onLog("[Cloud] Resolving OneDrive drive_id via Microsoft Graph...")
             }
-            val createRes = runRclone(
-                listOf(
-                    "config", "create", remoteName, "onedrive",
-                    "token=$tokenJson",
-                    "drive_type=personal",
-                    "--non-interactive"
-                )
+            val (driveId, driveType) = fetchOneDriveInfo(accessToken)
+            withContext(Dispatchers.Main) {
+                onLog("[Cloud] Resolved OneDrive drive (type: $driveType). Saving rclone.conf...")
+            }
+
+            upsertOneDriveRemoteConfig(
+                file = configFile,
+                remote = remoteName,
+                tokenJson = tokenJson,
+                driveId = driveId,
+                driveType = driveType
             )
-            if (createRes.exitCode != 0) {
-                throw IllegalStateException("Failed to create rclone remote '$remoteName:': ${createRes.output}")
-            }
 
             withContext(Dispatchers.Main) {
                 onLog("[Cloud] Verifying OneDrive connection...")
@@ -440,5 +481,49 @@ class RcloneAndroidCloudProvider(
 
     companion object {
         private val AUTH_URL_REGEX = Regex("""http://127\.0\.0\.1:\d+/\S+""")
+
+        /**
+         * Writes or replaces the [remote] INI section with a complete OneDrive config
+         * (including drive_id and drive_type) while preserving other remotes in rclone.conf.
+         */
+        internal fun upsertOneDriveRemoteConfig(
+            file: File,
+            remote: String,
+            tokenJson: String,
+            driveId: String,
+            driveType: String
+        ) {
+            file.parentFile?.mkdirs()
+            val cleanRemote = remote.trim().trimEnd(':').ifBlank { "onedrive" }
+            val singleLineToken = tokenJson.replace("\r", "").replace("\n", "").trim()
+
+            val preservedLines = mutableListOf<String>()
+            if (file.exists()) {
+                var skippingTarget = false
+                file.readLines(Charsets.UTF_8).forEach { line ->
+                    val trimmed = line.trim()
+                    if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+                        val sectionName = trimmed.substring(1, trimmed.length - 1).trim()
+                        skippingTarget = sectionName.equals(cleanRemote, ignoreCase = true)
+                    }
+                    if (!skippingTarget) {
+                        preservedLines.add(line)
+                    }
+                }
+            }
+
+            val builder = StringBuilder()
+            val preservedText = preservedLines.joinToString("\n").trim()
+            if (preservedText.isNotEmpty()) {
+                builder.append(preservedText).append("\n\n")
+            }
+            builder.append("[$cleanRemote]\n")
+            builder.append("type = onedrive\n")
+            builder.append("token = ").append(singleLineToken).append("\n")
+            builder.append("drive_id = ").append(driveId.trim()).append("\n")
+            builder.append("drive_type = ").append(driveType.trim().ifEmpty { "personal" }).append("\n")
+
+            file.writeText(builder.toString(), Charsets.UTF_8)
+        }
     }
 }

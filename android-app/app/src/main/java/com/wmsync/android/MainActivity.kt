@@ -347,10 +347,11 @@ private fun WMSyncAndroidApp(
     fun refreshCloudStatus() {
         scope.launch {
             cloudProvider.setRemoteName(settings.remoteName)
-            isCloudConnected = cloudProvider.isConnected()
+            val (ok, detail) = cloudProvider.checkConnectionDiagnostic()
+            isCloudConnected = ok
             appendLog(
-                if (isCloudConnected) "[Cloud] Connected via ${cloudProvider.displayName}."
-                else "[Cloud] Remote is not connected yet."
+                if (ok) "[Cloud] Connected via ${cloudProvider.displayName}."
+                else "[Cloud] Remote is not connected yet.${if (detail.isNotBlank()) " ($detail)" else ""}"
             )
         }
     }
@@ -705,14 +706,14 @@ private fun WMSyncAndroidApp(
             onCheckCloud = {
                 runOperation("Check OneDrive") {
                     cloudProvider.setRemoteName(settings.remoteName)
-                    val ok = cloudProvider.isConnected()
+                    val (ok, detail) = cloudProvider.checkConnectionDiagnostic()
                     isCloudConnected = ok
                     appendLog(
                         if (ok) "[Cloud] Connected via ${cloudProvider.displayName}."
-                        else "[Cloud] Remote is not connected yet."
+                        else "[Cloud] Remote is not connected yet.${if (detail.isNotBlank()) " ($detail)" else ""}"
                     )
                     if (!ok) {
-                        throw IllegalStateException("Cloud storage is not connected.")
+                        throw IllegalStateException("Cloud storage is not connected.${if (detail.isNotBlank()) " Detail: $detail" else ""}")
                     }
                 }
             },
@@ -963,14 +964,14 @@ private fun WMSyncAndroidApp(
                     onCheckCloud = {
                         runOperation("Check OneDrive") {
                             cloudProvider.setRemoteName(settings.remoteName)
-                            val ok = cloudProvider.isConnected()
+                            val (ok, detail) = cloudProvider.checkConnectionDiagnostic()
                             isCloudConnected = ok
                             appendLog(
                                 if (ok) "[Cloud] Connected via ${cloudProvider.displayName}."
-                                else "[Cloud] Remote is not connected yet."
+                                else "[Cloud] Remote is not connected yet.${if (detail.isNotBlank()) " ($detail)" else ""}"
                             )
                             if (!ok) {
-                                throw IllegalStateException("Cloud storage is not connected.")
+                                throw IllegalStateException("Cloud storage is not connected.${if (detail.isNotBlank()) " Detail: $detail" else ""}")
                             }
                         }
                     }
