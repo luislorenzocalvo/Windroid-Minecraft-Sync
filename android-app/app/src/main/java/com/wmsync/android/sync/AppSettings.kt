@@ -14,7 +14,8 @@ data class AppSettings(
     val keepArchivedSnapshots: Int = 1,
     val deviceId: String = "",
     val deviceName: String = "",
-    val language: String = "auto"
+    val language: String = "auto",
+    val hasCompletedInitialSetup: Boolean = false
 ) {
     companion object {
         fun generateDeviceId(): String {

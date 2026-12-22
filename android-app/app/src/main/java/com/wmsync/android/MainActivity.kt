@@ -8,6 +8,10 @@ import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
+import android.webkit.CookieManager
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
@@ -30,6 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.HelpOutline
@@ -43,7 +48,9 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -77,6 +84,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -90,6 +100,7 @@ import com.wmsync.android.shizuku.ShizukuStatus
 import com.wmsync.android.shizuku.ShizukuWorldAccess
 import com.wmsync.android.sync.AppSettings
 import com.wmsync.android.sync.LocalBackupInfo
+import com.wmsync.android.sync.OperationPhaseUpdate
 import com.wmsync.android.sync.PendingAndroidImport
 import com.wmsync.android.sync.RemoteSnapshotInfo
 import com.wmsync.android.sync.SettingsRepository
@@ -120,7 +131,13 @@ private const val REPO_URL = "https://github.com/luislorenzocalvo/Windroid-Minec
 private const val RELEASES_URL = "https://github.com/luislorenzocalvo/Windroid-Minecraft-Sync/releases"
 private const val ISSUES_URL = "https://github.com/luislorenzocalvo/Windroid-Minecraft-Sync/issues"
 
-data class LogEntry(val timestamp: String, val message: String, val color: Color)
+data class LogEntry(
+    val timestamp: String,
+    val level: String,
+    val source: String,
+    val message: String,
+    val color: Color
+)
 
 class MainActivity : ComponentActivity() {
 
@@ -253,21 +270,32 @@ private fun WMSyncAndroidApp(
     var pickerCandidates by remember { mutableStateOf<List<RemoteSnapshotInfo>?>(null) }
     var conflictSnapshot by remember { mutableStateOf<RemoteSnapshotInfo?>(null) }
     var restoreBackupsList by remember { mutableStateOf<List<LocalBackupInfo>?>(null) }
-    var showSetupWizard by remember { mutableStateOf(false) }
+    var showSetupWizard by remember { mutableStateOf(!settings.hasCompletedInitialSetup) }
+    var oauthUrl by remember { mutableStateOf<String?>(null) }
+    var activePhase by remember { mutableStateOf<OperationPhaseUpdate?>(null) }
+    var cloudNewSnapshot by remember { mutableStateOf<RemoteSnapshotInfo?>(null) }
+    var localBackupsCount by remember { mutableIntStateOf(0) }
     val logs = remember { mutableStateListOf<LogEntry>() }
 
+    fun refreshLocalBackupsCount() {
+        localBackupsCount = runCatching { syncService.listLocalBackups(settings).size }.getOrDefault(0)
+    }
+
     fun appendLog(message: String) {
-        val color = when {
-            message.contains("[ERROR]", ignoreCase = true) -> AccentRed
+        val (level, color) = when {
+            message.contains("[ERROR]", ignoreCase = true) -> "Err" to AccentRed
             message.contains("Warning", ignoreCase = true) ||
-                message.contains("[Cancel", ignoreCase = true) -> AccentAmber
+                message.contains("[Cancel", ignoreCase = true) -> "Warn" to AccentAmber
             message.contains("Completed", ignoreCase = true) ||
                 message.contains("verified", ignoreCase = true) ||
-                message.contains("connected", ignoreCase = true) -> AccentEmerald
-            else -> TextPrimary
+                message.contains("connected", ignoreCase = true) -> "OK" to AccentEmerald
+            else -> "Info" to TextPrimary
         }
+        val tagMatch = Regex("^\\[([^\\]]+)]\\s*(.*)$").find(message.trim())
+        val source = tagMatch?.groupValues?.getOrNull(1) ?: "WMSync"
+        val cleanMsg = tagMatch?.groupValues?.getOrNull(2)?.ifBlank { message } ?: message
         val ts = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss"))
-        logs.add(LogEntry(ts, message, color))
+        logs.add(LogEntry(ts, level, source, cleanMsg, color))
     }
 
     fun updateSettings(next: AppSettings) {
@@ -353,8 +381,32 @@ private fun WMSyncAndroidApp(
                 bannerFix = "${loc.get("SuggestedFixLabel")} ${friendly.solution}"
             } finally {
                 activeJob = null
+                activePhase = null
+                oauthUrl = null
                 isMinecraftRunning = shizukuAccess.isMinecraftRunning()
+                refreshLocalBackupsCount()
             }
+        }
+    }
+
+    // Refresh local backups count whenever world changes
+    LaunchedEffect(settings.cloudWorldName, settings.selectedWorldFolder) {
+        refreshLocalBackupsCount()
+    }
+
+    // Silent background check for newer cloud snapshot from another device ("New" badge)
+    LaunchedEffect(isCloudConnected, settings.cloudWorldName, settings.remoteName) {
+        if (!isCloudConnected || settings.cloudWorldName.isBlank()) {
+            cloudNewSnapshot = null
+            return@LaunchedEffect
+        }
+        runCatching {
+            syncService.listRemoteSnapshots(settings, cloudProvider)
+                .firstOrNull { !it.isCurrentDevice }
+        }.onSuccess { snap ->
+            cloudNewSnapshot = snap
+        }.onFailure {
+            // Silent by design during background polling
         }
     }
 
@@ -455,6 +507,20 @@ private fun WMSyncAndroidApp(
         )
     }
 
+    // In-app OneDrive OAuth WebView dialog so Android/HyperOS never freezes librclone.so
+    oauthUrl?.let { url ->
+        OneDriveAuthDialog(
+            url = url,
+            loc = loc,
+            onOpenExternal = { onOpenUrl(url) },
+            onCancel = {
+                oauthUrl = null
+                cloudProvider.cancelActiveProcess()
+                activeJob?.cancel()
+            }
+        )
+    }
+
     // Publish conflict guard modal
     conflictSnapshot?.let { remoteSnap ->
         AlertDialog(
@@ -462,15 +528,36 @@ private fun WMSyncAndroidApp(
             containerColor = CardDark,
             title = { Text(loc.get("ConflictTitle"), color = AccentAmber, fontWeight = FontWeight.Bold) },
             text = {
-                Text(
-                    text = loc.format(
-                        "ConflictSubtitle",
-                        remoteSnap.deviceName ?: remoteSnap.platform,
-                        remoteSnap.worldDisplayName ?: settings.cloudWorldName
-                    ),
-                    color = TextPrimary,
-                    fontSize = 13.sp
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = loc.format(
+                            "ConflictSubtitle",
+                            remoteSnap.deviceName ?: remoteSnap.platform,
+                            remoteSnap.worldDisplayName ?: settings.cloudWorldName
+                        ),
+                        color = TextPrimary,
+                        fontSize = 13.sp
+                    )
+                    Surface(
+                        color = InsetDark,
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, BorderDark)
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp)) {
+                            Text(
+                                text = "${remoteSnap.deviceName ?: remoteSnap.platform} (${remoteSnap.platform.uppercase()})",
+                                color = AccentDiamond,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "${remoteSnap.createdAt} • ${formatSize(remoteSnap.sizeBytes)}",
+                                color = TextMuted,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+                }
             },
             confirmButton = {
                 Button(
@@ -577,7 +664,12 @@ private fun WMSyncAndroidApp(
             worlds = worlds,
             settings = settings,
             isBusy = isBusy,
-            onDismiss = { showSetupWizard = false },
+            onDismiss = {
+                showSetupWizard = false
+                if (!settings.hasCompletedInitialSetup) {
+                    updateSettings(settings.copy(hasCompletedInitialSetup = true))
+                }
+            },
             onOpenShizuku = {
                 val launch = context.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
                 if (launch != null) {
@@ -600,10 +692,12 @@ private fun WMSyncAndroidApp(
                 runOperation("Connect OneDrive") {
                     cloudProvider.setRemoteName(settings.remoteName)
                     appendLog("[Cloud] Starting OneDrive OAuth...")
-                    val ok = cloudProvider.connect { authUrl ->
-                        appendLog("[Cloud] Opening browser for Microsoft sign-in...")
-                        onOpenUrl(authUrl)
-                    }
+                    val ok = cloudProvider.connect(
+                        onAuthUrl = { authUrl ->
+                            oauthUrl = authUrl
+                        },
+                        onLog = ::appendLog
+                    )
                     isCloudConnected = ok
                     appendLog(if (ok) "[Cloud] OneDrive connected and verified." else "[Cloud] Connection check failed.")
                 }
@@ -647,7 +741,9 @@ private fun WMSyncAndroidApp(
                     selected = selectedTab == 2,
                     onClick = { selectedTab = 2 },
                     icon = { Icon(Icons.Filled.Description, contentDescription = null) },
-                    label = { Text(loc.get("NavLog")) }
+                    label = {
+                        Text(if (logs.isEmpty()) loc.get("NavLog") else "${loc.get("NavLog")} (${logs.size})")
+                    }
                 )
                 NavigationBarItem(
                     selected = selectedTab == 3,
@@ -672,11 +768,18 @@ private fun WMSyncAndroidApp(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
-                    Text("WMSync", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                    Text(loc.get("AppSubtitle"), fontSize = 12.sp, color = TextMuted)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    GrassBlockEmblem(modifier = Modifier.size(34.dp))
+                    Column {
+                        Text("WMSync", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                        Text(loc.get("AppSubtitle"), fontSize = 12.sp, color = TextMuted)
+                    }
                 }
                 Surface(
+                    modifier = Modifier.clickable(enabled = !isCloudConnected) { showSetupWizard = true },
                     shape = RoundedCornerShape(999.dp),
                     color = InsetDark,
                     border = BorderStroke(1.dp, BorderDark)
@@ -710,6 +813,9 @@ private fun WMSyncAndroidApp(
                     worlds = worlds,
                     settings = settings,
                     isBusy = isBusy,
+                    activePhase = activePhase,
+                    cloudNewSnapshot = cloudNewSnapshot,
+                    localBackupsCount = localBackupsCount,
                     bannerTitle = bannerTitle,
                     bannerBody = bannerBody,
                     bannerFix = bannerFix,
@@ -733,7 +839,7 @@ private fun WMSyncAndroidApp(
                     onRefreshWorlds = ::refreshWorlds,
                     onBackup = {
                         runOperation("Backup") {
-                            syncService.backup(settings, shizukuAccess, ::appendLog)
+                            syncService.backup(settings, shizukuAccess, ::appendLog) { activePhase = it }
                         }
                     },
                     onOpenRestore = {
@@ -754,7 +860,8 @@ private fun WMSyncAndroidApp(
                             if (remoteOthers.isNotEmpty()) {
                                 conflictSnapshot = remoteOthers.first()
                             } else {
-                                syncService.publish(settings, shizukuAccess, cloudProvider, ::appendLog)
+                                syncService.publish(settings, shizukuAccess, cloudProvider, ::appendLog) { activePhase = it }
+                                cloudNewSnapshot = null
                             }
                         }
                     },
@@ -843,10 +950,12 @@ private fun WMSyncAndroidApp(
                         runOperation("Connect OneDrive") {
                             cloudProvider.setRemoteName(settings.remoteName)
                             appendLog("[Cloud] Starting OneDrive OAuth...")
-                            val ok = cloudProvider.connect { authUrl ->
-                                appendLog("[Cloud] Opening browser for Microsoft sign-in...")
-                                onOpenUrl(authUrl)
-                            }
+                            val ok = cloudProvider.connect(
+                                onAuthUrl = { authUrl ->
+                                    oauthUrl = authUrl
+                                },
+                                onLog = ::appendLog
+                            )
                             isCloudConnected = ok
                             appendLog(if (ok) "[Cloud] OneDrive connected and verified." else "[Cloud] Connection check failed.")
                         }
@@ -870,8 +979,7 @@ private fun WMSyncAndroidApp(
                 2 -> LogTab(
                     loc = loc,
                     logs = logs,
-                    onCopy = {
-                        val text = logs.joinToString("\n") { "${it.timestamp} ${it.message}" }
+                    onCopyText = { text ->
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         cm.setPrimaryClip(ClipData.newPlainText("WMSync Log", text))
                     },
@@ -898,6 +1006,9 @@ private fun SyncTab(
     worlds: List<AndroidWorldEntry>,
     settings: AppSettings,
     isBusy: Boolean,
+    activePhase: OperationPhaseUpdate?,
+    cloudNewSnapshot: RemoteSnapshotInfo?,
+    localBackupsCount: Int,
     bannerTitle: String,
     bannerBody: String,
     bannerFix: String?,
@@ -1083,7 +1194,26 @@ private fun SyncTab(
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.buttonColors(containerColor = AccentDiamond)
             ) {
-                Text(loc.get("BtnImport"), color = BgDark, fontSize = 12.sp, maxLines = 1)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(loc.get("BtnImport"), color = BgDark, fontSize = 12.sp, maxLines = 1)
+                    if (cloudNewSnapshot != null) {
+                        Surface(
+                            color = AccentEmerald,
+                            shape = RoundedCornerShape(999.dp)
+                        ) {
+                            Text(
+                                text = loc.get("BadgeNew"),
+                                color = BgDark,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
         Spacer(modifier = Modifier.height(8.dp))
@@ -1093,11 +1223,34 @@ private fun SyncTab(
             modifier = Modifier.fillMaxWidth(),
             border = BorderStroke(1.dp, BorderDark)
         ) {
-            Text(loc.get("BtnRestoreBackup"), color = TextPrimary, fontSize = 12.sp)
+            val restoreLabel = if (localBackupsCount > 0) {
+                "${loc.get("BtnRestoreBackup")} ($localBackupsCount)"
+            } else {
+                loc.get("BtnRestoreBackup")
+            }
+            Text(restoreLabel, color = TextPrimary, fontSize = 12.sp)
         }
         if (isBusy) {
             Spacer(modifier = Modifier.height(10.dp))
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = AccentEmerald, trackColor = InsetDark)
+            if (activePhase != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(activePhase.label, color = TextPrimary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text("${activePhase.step} / ${activePhase.totalSteps}", color = AccentDiamond, fontFamily = FontFamily.Monospace, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                LinearProgressIndicator(
+                    progress = { (activePhase.step.toFloat() / activePhase.totalSteps.coerceAtLeast(1)).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = AccentEmerald,
+                    trackColor = InsetDark
+                )
+            } else {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = AccentEmerald, trackColor = InsetDark)
+            }
             Spacer(modifier = Modifier.height(6.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 OutlinedButton(
@@ -1233,7 +1386,34 @@ private fun SettingsTab(
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(4.dp))
-        Text("ID: ${settings.deviceId}", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = TextMuted)
+        val context = LocalContext.current
+        var deviceIdCopied by remember { mutableStateOf(false) }
+        LaunchedEffect(deviceIdCopied) {
+            if (deviceIdCopied) {
+                delay(2_000L)
+                deviceIdCopied = false
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("ID: ${settings.deviceId}", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = TextMuted)
+            TextButton(
+                onClick = {
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("WMSync Device ID", settings.deviceId))
+                    deviceIdCopied = true
+                }
+            ) {
+                Text(
+                    text = if (deviceIdCopied) loc.get("StatusCopied") else loc.get("BtnCopy"),
+                    color = if (deviceIdCopied) AccentEmerald else AccentDiamond,
+                    fontSize = 11.sp
+                )
+            }
+        }
         Spacer(modifier = Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(
@@ -1283,9 +1463,22 @@ private fun SettingsTab(
 private fun LogTab(
     loc: LocalizationService,
     logs: List<LogEntry>,
-    onCopy: () -> Unit,
+    onCopyText: (String) -> Unit,
     onClear: () -> Unit
 ) {
+    var selectedLevel by remember { mutableStateOf("All") }
+    var searchQuery by remember { mutableStateOf("") }
+
+    val filtered = logs.filter { entry ->
+        val matchesLevel = selectedLevel == "All" || entry.level == selectedLevel
+        val q = searchQuery.trim()
+        val matchesSearch = q.isEmpty() ||
+            entry.message.contains(q, ignoreCase = true) ||
+            entry.source.contains(q, ignoreCase = true) ||
+            entry.level.contains(q, ignoreCase = true)
+        matchesLevel && matchesSearch
+    }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1293,7 +1486,13 @@ private fun LogTab(
     ) {
         Text(loc.get("LogTitle"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onCopy, border = BorderStroke(1.dp, BorderDark)) {
+            OutlinedButton(
+                onClick = {
+                    val text = filtered.joinToString("\n") { "${it.timestamp} [${it.level}] [${it.source}] ${it.message}" }
+                    onCopyText(text)
+                },
+                border = BorderStroke(1.dp, BorderDark)
+            ) {
                 Text(loc.get("BtnCopyLog"), color = TextPrimary, fontSize = 12.sp)
             }
             OutlinedButton(onClick = onClear, border = BorderStroke(1.dp, BorderDark)) {
@@ -1301,22 +1500,53 @@ private fun LogTab(
             }
         }
     }
+    OutlinedTextField(
+        value = searchQuery,
+        onValueChange = { searchQuery = it },
+        placeholder = { Text(loc.get("LogSearchHint"), fontSize = 12.sp) },
+        singleLine = true,
+        trailingIcon = {
+            if (searchQuery.isNotEmpty()) {
+                IconButton(onClick = { searchQuery = "" }) {
+                    Icon(Icons.Filled.Close, contentDescription = null, tint = TextMuted)
+                }
+            }
+        },
+        modifier = Modifier.fillMaxWidth()
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("All" to loc.get("LogFilterAll"), "OK" to "OK", "Warn" to "Warn", "Err" to "Err", "Info" to "Info")
+                .forEach { (key, label) ->
+                    FilterChip(
+                        selected = selectedLevel == key,
+                        onClick = { selectedLevel = key },
+                        label = { Text(label, fontSize = 11.sp) }
+                    )
+                }
+        }
+    }
+    Text("${filtered.size} / ${logs.size}", color = TextMuted, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = InsetDark),
         border = BorderStroke(1.dp, BorderDark)
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (logs.isEmpty()) {
+            if (filtered.isEmpty()) {
                 Text("—", color = TextMuted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
             } else {
-                logs.forEach { entry ->
-                    Text(
-                        text = "${entry.timestamp} ${entry.message}",
-                        color = entry.color,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 11.sp
-                    )
+                filtered.forEach { entry ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        Text(entry.timestamp, color = TextMuted, fontFamily = FontFamily.Monospace, fontSize = 10.sp)
+                        Text(entry.level, color = entry.color, fontFamily = FontFamily.Monospace, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("[${entry.source}]", color = AccentDiamond, fontFamily = FontFamily.Monospace, fontSize = 10.sp)
+                        Text(entry.message, color = entry.color, fontFamily = FontFamily.Monospace, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                    }
                 }
             }
         }
@@ -1595,6 +1825,104 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
             )
             Spacer(modifier = Modifier.height(6.dp))
             content()
+        }
+    }
+}
+
+@Composable
+private fun GrassBlockEmblem(modifier: Modifier = Modifier) {
+    val rows = listOf(
+        listOf(Color(0xFF34D399), Color(0xFF10B981), Color(0xFF22C55E), Color(0xFF10B981)),
+        listOf(Color(0xFF059669), Color(0xFF6B442A), Color(0xFF10B981), Color(0xFF059669)),
+        listOf(Color(0xFF7C5236), Color(0xFF593924), Color(0xFF6E472D), Color(0xFF4D311E)),
+        listOf(Color(0xFF593924), Color(0xFF6B442A), Color(0xFF4D311E), Color(0xFF634028))
+    )
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(7.dp),
+        border = BorderStroke(1.dp, Color(0x28FFFFFF))
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            rows.forEach { row ->
+                Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    row.forEach { cell ->
+                        Box(modifier = Modifier.weight(1f).fillMaxSize().background(cell))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OneDriveAuthDialog(
+    url: String,
+    loc: LocalizationService,
+    onOpenExternal: () -> Unit,
+    onCancel: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onCancel,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            shape = RoundedCornerShape(14.dp),
+            color = CardDark,
+            border = BorderStroke(1.dp, BorderDark)
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = loc.get("OAuthDialogTitle"),
+                        color = TextPrimary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = onOpenExternal) {
+                            Text(loc.get("BtnOpenInBrowser"), color = AccentDiamond, fontSize = 12.sp)
+                        }
+                        TextButton(onClick = onCancel) {
+                            Text(loc.get("BtnCancel"), color = AccentRed, fontSize = 12.sp)
+                        }
+                    }
+                }
+                AndroidView(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    factory = { ctx ->
+                        WebView(ctx).apply {
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.setSupportMultipleWindows(false)
+                            settings.userAgentString = settings.userAgentString.replace("; wv", "")
+                            val cm = CookieManager.getInstance()
+                            cm.setAcceptCookie(true)
+                            cm.setAcceptThirdPartyCookies(this, true)
+                            webViewClient = object : WebViewClient() {
+                                override fun shouldOverrideUrlLoading(
+                                    view: WebView?,
+                                    request: WebResourceRequest?
+                                ): Boolean {
+                                    // Keep all redirects (including 127.0.0.1 callback) inside the foreground WebView.
+                                    return false
+                                }
+                            }
+                            loadUrl(url)
+                        }
+                    }
+                )
+            }
         }
     }
 }

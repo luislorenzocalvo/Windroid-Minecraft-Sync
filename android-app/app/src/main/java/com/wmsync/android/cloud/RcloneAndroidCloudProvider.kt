@@ -104,7 +104,9 @@ class RcloneAndroidCloudProvider(
         }.getOrDefault(false)
     }
 
-    override suspend fun connect(onAuthUrl: (String) -> Unit): Boolean = withContext(Dispatchers.IO) {
+    override suspend fun connect(onAuthUrl: (String) -> Unit): Boolean = connect(onAuthUrl) {}
+
+    suspend fun connect(onAuthUrl: (String) -> Unit, onLog: (String) -> Unit): Boolean = withContext(Dispatchers.IO) {
         val exe = resolveRcloneExecutable()
         val cmd = listOf(
             exe.absolutePath,
@@ -115,6 +117,7 @@ class RcloneAndroidCloudProvider(
         val pb = ProcessBuilder(cmd).redirectErrorStream(true)
         configureEnvironment(pb)
 
+        onLog("[Cloud] Launching local OneDrive authorization server...")
         val process = pb.start()
         // Close stdin immediately so rclone never hangs waiting for terminal input.
         runCatching { process.outputStream.close() }
@@ -144,8 +147,15 @@ class RcloneAndroidCloudProvider(
                             val cleanUrl = match.value.trimEnd('"', '\'', ')', ']', '.', ',')
                             openedAuthUrl = true
                             withContext(Dispatchers.Main) {
+                                onLog("[Cloud] Waiting for Microsoft sign-in...")
                                 onAuthUrl(cleanUrl)
                             }
+                        }
+                    }
+
+                    if (current.contains("Got code", ignoreCase = true)) {
+                        withContext(Dispatchers.Main) {
+                            onLog("[Cloud] Authorization code received, exchanging token...")
                         }
                     }
 
@@ -170,6 +180,9 @@ class RcloneAndroidCloudProvider(
                 throw IllegalStateException("OneDrive authorization failed (exit $exitCode). $allOutput")
             }
 
+            withContext(Dispatchers.Main) {
+                onLog("[Cloud] Token received, creating remote '$remoteName:'...")
+            }
             val createRes = runRclone(
                 listOf(
                     "config", "create", remoteName, "onedrive",
@@ -182,6 +195,9 @@ class RcloneAndroidCloudProvider(
                 throw IllegalStateException("Failed to create rclone remote '$remoteName:': ${createRes.output}")
             }
 
+            withContext(Dispatchers.Main) {
+                onLog("[Cloud] Verifying OneDrive connection...")
+            }
             val verifyRes = runRclone(listOf("lsd", "$remoteName:", "--contimeout", "10s", "--timeout", "15s"))
             if (verifyRes.exitCode != 0) {
                 throw IllegalStateException("OneDrive remote created, but verification failed: ${verifyRes.output.trim()}")

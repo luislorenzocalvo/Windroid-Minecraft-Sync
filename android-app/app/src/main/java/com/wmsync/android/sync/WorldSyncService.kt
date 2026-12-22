@@ -23,7 +23,8 @@ class WorldSyncService(
     suspend fun backup(
         settings: AppSettings,
         shizuku: ShizukuWorldAccess,
-        onLog: (String) -> Unit
+        onLog: (String) -> Unit,
+        onPhase: (OperationPhaseUpdate) -> Unit = {}
     ) {
         val worldFolder = requireSelectedWorldAndClosedGame(settings, shizuku)
         val cloudName = sanitizeWorldOrFallback(settings.cloudWorldName, worldFolder)
@@ -32,10 +33,12 @@ class WorldSyncService(
 
         try {
             staging.parentFile?.mkdirs()
+            onPhase(OperationPhaseUpdate(1, 2, "Copying world via Shizuku..."))
             onLog("[Backup] Copying world via Shizuku...")
             shizuku.copyWorldToStaging(worldFolder, staging.absolutePath)
 
             val backupDir = File(backupsRoot, "$cloudName/initial/$stamp")
+            onPhase(OperationPhaseUpdate(2, 2, "Creating verified local backup..."))
             onLog("[Backup] Creating verified local backup...")
             pkg.copyWorldVerified(staging, backupDir)
 
@@ -81,9 +84,11 @@ class WorldSyncService(
     suspend fun prepareRestoreBackup(
         backup: LocalBackupInfo,
         worldName: String,
-        onLog: (String) -> Unit
+        onLog: (String) -> Unit,
+        onPhase: (OperationPhaseUpdate) -> Unit = {}
     ): File {
         val source = File(backup.folderPath)
+        onPhase(OperationPhaseUpdate(1, 2, "Validating local backup..."))
         if (!source.isDirectory || !File(source, "level.dat").isFile || !File(source, "db").isDirectory) {
             throw IllegalStateException("Backup folder is invalid or missing level.dat/db/: ${backup.folderPath}")
         }
@@ -93,6 +98,7 @@ class WorldSyncService(
         val outFile = File(importsRoot, "${safeWorld}_restore_${backup.name}.mcworld")
         if (outFile.exists()) outFile.delete()
 
+        onPhase(OperationPhaseUpdate(2, 2, "Packaging verified .mcworld..."))
         onLog("[Restore] Packaging backup '${backup.name}' into a verified .mcworld...")
         pkg.createVerifiedMcworld(source, outFile)
         onLog("[Restore] Ready to open in Minecraft: ${outFile.name}")
@@ -103,7 +109,8 @@ class WorldSyncService(
         settings: AppSettings,
         shizuku: ShizukuWorldAccess,
         cloud: CloudStorageProvider,
-        onLog: (String) -> Unit
+        onLog: (String) -> Unit,
+        onPhase: (OperationPhaseUpdate) -> Unit = {}
     ) {
         val worldFolder = requireSelectedWorldAndClosedGame(settings, shizuku)
         val worldName = requireCloudWorldName(settings)
@@ -123,11 +130,13 @@ class WorldSyncService(
 
         try {
             staging.parentFile?.mkdirs()
+            onPhase(OperationPhaseUpdate(1, 5, "Copying world via Shizuku..."))
             onLog("[Publish] Copying world via Shizuku...")
             shizuku.copyWorldToStaging(worldFolder, staging.absolutePath)
 
             if (settings.createLocalBackup) {
                 val backupDir = File(backupsRoot, "$worldName/initial/$stamp")
+                onPhase(OperationPhaseUpdate(2, 5, "Creating local backup..."))
                 onLog("[Publish] Creating verified local backup...")
                 pkg.copyWorldVerified(staging, backupDir)
             }
@@ -141,6 +150,7 @@ class WorldSyncService(
             val localManifest = File(packDir, manifestLeaf)
             val localReady = File(packDir, readyLeaf)
 
+            onPhase(OperationPhaseUpdate(3, 5, "Packaging & verifying .mcworld..."))
             onLog("[Publish] Packaging and verifying .mcworld locally...")
             pkg.createVerifiedMcworld(staging, localMcworld)
 
@@ -172,6 +182,7 @@ class WorldSyncService(
             localReady.writeText(ready.toJsonString(), Charsets.UTF_8)
 
             val remoteSnapshots = "MinecraftSync/$worldName/snapshots"
+            onPhase(OperationPhaseUpdate(4, 5, "Uploading snapshot to cloud..."))
             onLog("[Publish] Ensuring remote directory '$remoteSnapshots'...")
             cloud.ensureDirectory(remoteSnapshots)
 
@@ -183,6 +194,7 @@ class WorldSyncService(
             cloud.uploadFile(localManifest.absolutePath, "$remoteSnapshots/$manifestLeaf")
             cloud.verifyRemoteMatchesLocal(localManifest.absolutePath, "$remoteSnapshots/$manifestLeaf")
 
+            onPhase(OperationPhaseUpdate(5, 5, "Publishing .READY marker..."))
             onLog("[Publish] Publishing $readyLeaf...")
             cloud.uploadFile(localReady.absolutePath, "$remoteSnapshots/$readyLeaf")
             cloud.verifyRemoteMatchesLocal(localReady.absolutePath, "$remoteSnapshots/$readyLeaf")
@@ -300,7 +312,8 @@ class WorldSyncService(
         cloud: CloudStorageProvider,
         onLog: (String) -> Unit,
         targetMcworldName: String? = null,
-        cloudWorldNameOverride: String? = null
+        cloudWorldNameOverride: String? = null,
+        onPhase: (OperationPhaseUpdate) -> Unit = {}
     ): PendingAndroidImport {
         val worldName = cloudWorldNameOverride?.trim()?.takeIf { it.isNotEmpty() }
             ?: requireCloudWorldName(settings)
@@ -308,6 +321,7 @@ class WorldSyncService(
             throw IllegalStateException("Cloud provider '${cloud.displayName}' is not connected.")
         }
 
+        onPhase(OperationPhaseUpdate(1, 4, "Listing remote snapshots..."))
         val allSnapshots = listRemoteSnapshots(settings, cloud, cloudWorldNameOverride = worldName)
         val candidates = allSnapshots.filter { !it.isCurrentDevice }
         if (candidates.isEmpty()) {
@@ -331,6 +345,7 @@ class WorldSyncService(
             val localManifest = File(metaDir, chosen.manifestName)
             val localReady = File(metaDir, chosen.readyName)
 
+            onPhase(OperationPhaseUpdate(2, 4, "Downloading snapshot..."))
             onLog("[Import] Downloading ${chosen.mcworldName}...")
             cloud.downloadFile("$remoteSnapshots/${chosen.mcworldName}", localMcworld.absolutePath)
             cloud.downloadFile("$remoteSnapshots/${chosen.manifestName}", localManifest.absolutePath)
@@ -339,9 +354,11 @@ class WorldSyncService(
             val manifest = WorldManifest.fromJsonString(localManifest.readText(Charsets.UTF_8))
             val ready = ReadyMarker.fromJsonString(localReady.readText(Charsets.UTF_8))
 
+            onPhase(OperationPhaseUpdate(3, 4, "Verifying SHA-256 & ZIP integrity..."))
             onLog("[Import] Verifying package contract (SHA-256, size, ZIP integrity)...")
             pkg.validateContractStrict(localMcworld, manifest, ready)
 
+            onPhase(OperationPhaseUpdate(4, 4, "Preparing Minecraft launch..."))
             val beforeFolders = shizuku.listWorldFolders()
             onLog("[Import] Snapshot verified. Recorded ${beforeFolders.size} existing world folder(s).")
 
@@ -366,8 +383,10 @@ class WorldSyncService(
         settings: AppSettings,
         shizuku: ShizukuWorldAccess,
         cloud: CloudStorageProvider,
-        onLog: (String) -> Unit
+        onLog: (String) -> Unit,
+        onPhase: (OperationPhaseUpdate) -> Unit = {}
     ): ConfirmImportResult {
+        onPhase(OperationPhaseUpdate(1, 2, "Checking for new world folder..."))
         val afterFolders = shizuku.listWorldFolders()
         val newFolders = (afterFolders - pending.beforeFolders).sorted()
         if (newFolders.isEmpty()) {
@@ -375,6 +394,7 @@ class WorldSyncService(
             return ConfirmImportResult(confirmed = false, newFolders = emptyList(), archived = false)
         }
 
+        onPhase(OperationPhaseUpdate(2, 2, "Archiving cloud snapshot..."))
         onLog("[Import] Detected new world folder(s): ${newFolders.joinToString(", ")}")
         var archived = false
         val remoteSnapshots = "MinecraftSync/${pending.worldName}/snapshots"

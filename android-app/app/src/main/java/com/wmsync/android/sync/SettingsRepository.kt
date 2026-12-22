@@ -43,7 +43,8 @@ class SettingsRepository(context: Context) {
             keepArchivedSnapshots = prefs.getInt(KEY_KEEP_ARCHIVED, 1).coerceIn(1, 10),
             deviceId = deviceId,
             deviceName = deviceName,
-            language = prefs.getString(KEY_LANGUAGE, "auto")?.ifBlank { "auto" } ?: "auto"
+            language = prefs.getString(KEY_LANGUAGE, "auto")?.ifBlank { "auto" } ?: "auto",
+            hasCompletedInitialSetup = prefs.getBoolean(KEY_HAS_COMPLETED_SETUP, false)
         )
     }
 
@@ -61,6 +62,7 @@ class SettingsRepository(context: Context) {
             .putString(KEY_DEVICE_ID, settings.deviceId)
             .putString(KEY_DEVICE_NAME, settings.deviceName)
             .putString(KEY_LANGUAGE, settings.language.ifBlank { "auto" })
+            .putBoolean(KEY_HAS_COMPLETED_SETUP, settings.hasCompletedInitialSetup)
             .apply()
     }
 
@@ -105,5 +107,6 @@ class SettingsRepository(context: Context) {
         private const val KEY_DEVICE_ID = "device_id"
         private const val KEY_DEVICE_NAME = "device_name"
         private const val KEY_LANGUAGE = "language"
+        private const val KEY_HAS_COMPLETED_SETUP = "has_completed_initial_setup"
     }
 }

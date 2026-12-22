@@ -8,6 +8,7 @@ import com.wmsync.android.shizuku.AndroidWorldEntry
 import com.wmsync.android.shizuku.ShizukuStatus
 import com.wmsync.android.shizuku.ShizukuWorldAccess
 import com.wmsync.android.sync.AppSettings
+import com.wmsync.android.sync.OperationPhaseUpdate
 import com.wmsync.android.sync.ReadyMarker
 import com.wmsync.android.sync.SnapshotInfo
 import com.wmsync.android.sync.WorldManifest
@@ -199,9 +200,9 @@ class WorldSyncTests {
             deviceName = "Pixel"
         )
 
-        sync.publish(settings, shizuku, cloud) {}
+        sync.publish(settings, shizuku, cloud, onLog = {})
         Thread.sleep(20)
-        sync.publish(settings, shizuku, cloud) {}
+        sync.publish(settings, shizuku, cloud, onLog = {})
 
         val snapshots = cloud.listRemoteFiles("MinecraftSync/MyWorld/snapshots")
         val ownReady = snapshots.filter { it.name.contains("_android_") && it.name.endsWith(".READY") }
@@ -348,8 +349,8 @@ class WorldSyncTests {
             deviceName = "Pixel"
         )
 
-        sync.publish(settingsA, shizuku, cloud) {}
-        sync.publish(settingsB, shizuku, cloud) {}
+        sync.publish(settingsA, shizuku, cloud, onLog = {})
+        sync.publish(settingsB, shizuku, cloud, onLog = {})
 
         val cloudWorlds = sync.listCloudWorlds(cloud)
         assertEquals(listOf("Creative Beta", "Survival Alpha"), cloudWorlds)
@@ -451,12 +452,43 @@ class WorldSyncTests {
             cloudWorldName = "MyWorld"
         )
 
-        sync.backup(settings, shizuku) {}
+        sync.backup(settings, shizuku, onLog = {})
         val backups = sync.listLocalBackups(settings)
         assertEquals(1, backups.size)
 
-        val mcworld = sync.prepareRestoreBackup(backups.first(), "MyWorld") {}
+        val mcworld = sync.prepareRestoreBackup(backups.first(), "MyWorld", onLog = {})
         assertTrue(mcworld.isFile)
         assertTrue(mcworld.name.endsWith(".mcworld"))
+    }
+
+    @Test
+    fun publish_and_backup_emitMonotonicOperationPhases() = runTest {
+        val worldDir = createSampleWorld("WPhases")
+        val shizuku = FakeShizukuAccess(worldDir)
+        val cloud = FakeCloudProvider()
+        val sync = WorldSyncService(
+            WorldPackageService(),
+            tempFolder.newFolder("work_phases"),
+            tempFolder.newFolder("backups_phases"),
+            tempFolder.newFolder("imports_phases")
+        )
+        val settings = AppSettings(
+            selectedWorldFolder = "WorldA",
+            selectedWorldDisplayName = "My Survival",
+            cloudWorldName = "MyWorld",
+            createLocalBackup = true,
+            deviceId = "dddddddddddd",
+            deviceName = "Tablet"
+        )
+
+        val backupPhases = mutableListOf<OperationPhaseUpdate>()
+        sync.backup(settings, shizuku, {}, onPhase = { backupPhases.add(it) })
+        assertEquals(listOf(1, 2), backupPhases.map { it.step })
+        assertTrue(backupPhases.all { it.totalSteps == 2 })
+
+        val publishPhases = mutableListOf<OperationPhaseUpdate>()
+        sync.publish(settings, shizuku, cloud, {}, onPhase = { publishPhases.add(it) })
+        assertEquals(listOf(1, 2, 3, 4, 5), publishPhases.map { it.step })
+        assertTrue(publishPhases.all { it.totalSteps == 5 })
     }
 }

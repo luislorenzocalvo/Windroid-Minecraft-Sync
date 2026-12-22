@@ -164,3 +164,9 @@ data class LocalBackupInfo(
     val folderPath: String,
     val modifiedEpochMs: Long
 )
+
+data class OperationPhaseUpdate(
+    val step: Int,
+    val totalSteps: Int,
+    val label: String
+)

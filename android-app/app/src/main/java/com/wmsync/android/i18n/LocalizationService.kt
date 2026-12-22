@@ -134,7 +134,14 @@ class LocalizationService {
                 "RestoreTitle" to "Restore Local Backup",
                 "RestoreSubtitle" to "Choose a backup of '{0}' to package and open in Minecraft.",
                 "RestoreEmpty" to "No local backups found for this world yet.",
-                "BtnRestoreSelected" to "Restore"
+                "BtnRestoreSelected" to "Restore",
+                "BtnCopy" to "Copy",
+                "StatusCopied" to "Copied",
+                "BadgeNew" to "New",
+                "BtnOpenInBrowser" to "Open in Browser",
+                "OAuthDialogTitle" to "Sign in to OneDrive",
+                "LogFilterAll" to "All",
+                "LogSearchHint" to "Search logs..."
             ),
             "es" to mapOf(
                 "AppSubtitle" to "Cliente Android",
@@ -228,7 +235,14 @@ class LocalizationService {
                 "RestoreTitle" to "Restaurar copia local",
                 "RestoreSubtitle" to "Elige una copia de '{0}' para empaquetarla y abrirla en Minecraft.",
                 "RestoreEmpty" to "Todavía no hay copias locales para este mundo.",
-                "BtnRestoreSelected" to "Restaurar"
+                "BtnRestoreSelected" to "Restaurar",
+                "BtnCopy" to "Copiar",
+                "StatusCopied" to "Copiado",
+                "BadgeNew" to "Nuevo",
+                "BtnOpenInBrowser" to "Abrir en navegador",
+                "OAuthDialogTitle" to "Iniciar sesión en OneDrive",
+                "LogFilterAll" to "Todo",
+                "LogSearchHint" to "Buscar en el registro..."
             ),
             "pt" to mapOf(
                 "AppSubtitle" to "Cliente Android",
@@ -322,7 +336,14 @@ class LocalizationService {
                 "RestoreTitle" to "Restaurar backup local",
                 "RestoreSubtitle" to "Escolha um backup de '{0}' para abrir no Minecraft.",
                 "RestoreEmpty" to "Ainda não há backups locais para este mundo.",
-                "BtnRestoreSelected" to "Restaurar"
+                "BtnRestoreSelected" to "Restaurar",
+                "BtnCopy" to "Copiar",
+                "StatusCopied" to "Copiado",
+                "BadgeNew" to "Novo",
+                "BtnOpenInBrowser" to "Abrir no navegador",
+                "OAuthDialogTitle" to "Entrar no OneDrive",
+                "LogFilterAll" to "Todos",
+                "LogSearchHint" to "Pesquisar logs..."
             ),
             "it" to mapOf(
                 "AppSubtitle" to "Client Android",
@@ -416,7 +437,14 @@ class LocalizationService {
                 "RestoreTitle" to "Ripristina backup locale",
                 "RestoreSubtitle" to "Scegli un backup di '{0}' da aprire in Minecraft.",
                 "RestoreEmpty" to "Nessun backup locale disponibile per questo mondo.",
-                "BtnRestoreSelected" to "Ripristina"
+                "BtnRestoreSelected" to "Ripristina",
+                "BtnCopy" to "Copia",
+                "StatusCopied" to "Copiato",
+                "BadgeNew" to "Nuovo",
+                "BtnOpenInBrowser" to "Apri nel browser",
+                "OAuthDialogTitle" to "Accedi a OneDrive",
+                "LogFilterAll" to "Tutti",
+                "LogSearchHint" to "Cerca nei log..."
             ),
             "ru" to mapOf(
                 "AppSubtitle" to "Android клиент",
@@ -510,7 +538,14 @@ class LocalizationService {
                 "RestoreTitle" to "Восстановить локальную копию",
                 "RestoreSubtitle" to "Выберите копию '{0}' для открытия в Minecraft.",
                 "RestoreEmpty" to "Локальных копий для этого мира пока нет.",
-                "BtnRestoreSelected" to "Восстановить"
+                "BtnRestoreSelected" to "Восстановить",
+                "BtnCopy" to "Копировать",
+                "StatusCopied" to "Скопировано",
+                "BadgeNew" to "Новый",
+                "BtnOpenInBrowser" to "Открыть в браузере",
+                "OAuthDialogTitle" to "Вход в OneDrive",
+                "LogFilterAll" to "Все",
+                "LogSearchHint" to "Поиск в журнале..."
             ),
             "zh" to mapOf(
                 "AppSubtitle" to "Android 客户端",
@@ -604,7 +639,14 @@ class LocalizationService {
                 "RestoreTitle" to "恢复本地备份",
                 "RestoreSubtitle" to "选择 '{0}' 的备份以打包并在 Minecraft 中打开。",
                 "RestoreEmpty" to "此世界暂无本地备份。",
-                "BtnRestoreSelected" to "恢复"
+                "BtnRestoreSelected" to "恢复",
+                "BtnCopy" to "复制",
+                "StatusCopied" to "已复制",
+                "BadgeNew" to "新",
+                "BtnOpenInBrowser" to "在浏览器中打开",
+                "OAuthDialogTitle" to "登录 OneDrive",
+                "LogFilterAll" to "全部",
+                "LogSearchHint" to "搜索日志..."
             ),
             "ja" to mapOf(
                 "AppSubtitle" to "Android クライアント",
@@ -698,7 +740,14 @@ class LocalizationService {
                 "RestoreTitle" to "ローカルバックアップを復元",
                 "RestoreSubtitle" to "Minecraft で開く '{0}' のバックアップを選択してください。",
                 "RestoreEmpty" to "このワールドのローカルバックアップはまだありません。",
-                "BtnRestoreSelected" to "復元"
+                "BtnRestoreSelected" to "復元",
+                "BtnCopy" to "コピー",
+                "StatusCopied" to "コピー済み",
+                "BadgeNew" to "新着",
+                "BtnOpenInBrowser" to "ブラウザで開く",
+                "OAuthDialogTitle" to "OneDrive にサインイン",
+                "LogFilterAll" to "すべて",
+                "LogSearchHint" to "ログを検索..."
             )
         )
     }
