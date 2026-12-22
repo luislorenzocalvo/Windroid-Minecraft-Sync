@@ -26,8 +26,6 @@ A native **C# / .NET 8 WPF** client (`windows-app/WMSync.Windows`) that wraps th
 > [!NOTE]
 > **Windows SmartScreen warning:** Because this open-source executable is not signed with a paid commercial code-signing certificate, Windows Defender SmartScreen may display *"Windows protected your PC"* the first time you run it. Click **More info** → **Run anyway** to launch the app. All source code is public in this repository, so you can inspect or build it yourself at any time.
 
-- **Android Companion Script (`v0.4.0`):** Download **`exportar_minecraft_v04.sh`** from the same release to export Android worlds directly into the `MinecraftSync/<WorldName>/snapshots/` layout with `device_id` and `device_name` support so Windows `v0.5.1` can import them immediately.
-
 ### Build from Source (Developers Only)
 Requires **Windows 10/11** with the **.NET 8 SDK**:
 ```powershell
